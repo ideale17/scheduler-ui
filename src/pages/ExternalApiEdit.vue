@@ -13,6 +13,7 @@ import {
   deleteExternalApiPaging,
 } from '@/api/externalApi'
 import { getTransformRuleList } from '@/api/transformRuleApi'
+import { getAnalysisModelList } from '@/api/analysisModelApi'
 import {
   getTransformAutoConfigList,
   updateTransformAutoConfigs,
@@ -146,6 +147,7 @@ const savedAuthType = ref('NONE')
 
 // 자동 가공 규칙 설정
 const transformRuleOptions = ref([])
+const analysisModelOptions = ref([])
 const autoConfigs = ref([])
 const autoConfigError = ref('')
 
@@ -161,12 +163,14 @@ const fetchExternalApi = async () => {
       paramsResponse,
       transformRuleResponse,
       autoConfigResponse,
+      analysisModelResponse,
     ] = await Promise.all([
       getExternalApi(externalApiId),
       getExternalApiPaging(externalApiId),
       getExternalApiParams(externalApiId),
       getTransformRuleList(),
       getTransformAutoConfigList(externalApiId),
+      getAnalysisModelList(),
     ])
 
     savedAuthType.value = externalApiResponse.data.authType ?? 'NONE'
@@ -274,10 +278,15 @@ const fetchExternalApi = async () => {
       ? transformRuleResponse.data
       : []
 
+    analysisModelOptions.value = Array.isArray(analysisModelResponse.data)
+      ? analysisModelResponse.data
+      : []
+
     autoConfigs.value = Array.isArray(autoConfigResponse.data)
       ? autoConfigResponse.data.map((config) => ({
           transformRuleId: config.transformRuleId,
           enabled: config.enabled,
+          analysisModelId: config.analysisModelId ?? '',
         }))
       : []
 
@@ -1126,6 +1135,7 @@ const addAutoConfig = () => {
   autoConfigs.value.push({
     transformRuleId: availableRule.transformRuleId,
     enabled: 'Y',
+    analysisModelId: '',
   })
 
   autoConfigError.value = ''
@@ -1145,6 +1155,25 @@ const isAutoRuleDisabled = (transformRuleId, currentIndex) => {
   )
 }
 
+const isCompatibleAutoLoadModel = (ruleId, model) => {
+  const rule = transformRuleOptions.value.find((item) => item.transformRuleId === ruleId)
+  return (
+    rule &&
+    model.transformRuleId === rule.transformRuleId &&
+    model.transformRuleVersionNo === rule.currentVersion
+  )
+}
+
+const getAutoLoadModelMessage = (config) => {
+  if (!config.analysisModelId) return ''
+  const model = analysisModelOptions.value.find(
+    (item) => item.analysisModelId === config.analysisModelId,
+  )
+  if (!model || model.enabled !== 'Y') return '적재 모델 사용 중지'
+  if (!isCompatibleAutoLoadModel(config.transformRuleId, model)) return '가공 버전 불일치'
+  return ''
+}
+
 // 자동 가공 규칙 연결 설정 저장
 const saveAutoConfigs = async () => {
   // 다른 작업이 진행 중이면 중복 요청을 방지한다.
@@ -1160,7 +1189,7 @@ const saveAutoConfigs = async () => {
     return
   }
 
-  if (!confirm('자동 가공 규칙 연결 설정을 저장하시겠습니까?')) {
+  if (!confirm('자동 가공 및 적재 연결 설정을 저장하시겠습니까?')) {
     return
   }
 
@@ -1172,6 +1201,7 @@ const saveAutoConfigs = async () => {
     const configs = autoConfigs.value.map((config) => ({
       transformRuleId: config.transformRuleId,
       enabled: config.enabled,
+      analysisModelId: config.analysisModelId || null,
     }))
 
     // 자동 가공 규칙 연결 설정을 저장한다.
@@ -1184,10 +1214,11 @@ const saveAutoConfigs = async () => {
       ? response.data.map((config) => ({
           transformRuleId: config.transformRuleId,
           enabled: config.enabled,
+          analysisModelId: config.analysisModelId ?? '',
         }))
       : []
 
-    toastStore.success('자동 가공 설정 저장 완료', '자동 가공 규칙 연결 설정이 저장되었습니다.')
+    toastStore.success('자동 처리 설정 저장 완료', '자동 가공 및 적재 연결 설정이 저장되었습니다.')
   } catch (error) {
     console.error('자동 가공 규칙 연결 설정 저장 실패:', error)
 
@@ -2185,7 +2216,7 @@ onMounted(() => {
         <div class="mb-5">
           <h3 class="text-base font-semibold text-gray-900">자동 가공 설정</h3>
           <p class="mt-1 text-sm text-gray-500">
-            수집된 Raw Data에 자동으로 적용할 가공 규칙을 설정합니다.
+            수집된 Raw Data에 적용할 가공 규칙과 가공 성공 후 연결할 적재 모델을 설정합니다.
           </p>
         </div>
 
@@ -2214,12 +2245,13 @@ onMounted(() => {
           >
             <div class="grid grid-cols-1 items-end gap-4 md:grid-cols-12">
               <!-- 가공 규칙 선택 -->
-              <div class="md:col-span-7">
+              <div class="min-w-0 md:col-span-4">
                 <label class="mb-1 block text-sm font-medium text-gray-700"> 가공 규칙 </label>
 
                 <select
                   v-model.number="config.transformRuleId"
                   class="w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm outline-none focus:border-gray-500"
+                  @change="config.analysisModelId = ''"
                 >
                   <option
                     v-for="rule in transformRuleOptions"
@@ -2237,7 +2269,7 @@ onMounted(() => {
               </div>
 
               <!-- 자동 가공 사용 여부 -->
-              <div class="md:col-span-3">
+              <div class="min-w-0 md:col-span-2">
                 <label class="mb-1 block text-sm font-medium text-gray-700"> 자동 가공 </label>
 
                 <select
@@ -2249,8 +2281,36 @@ onMounted(() => {
                 </select>
               </div>
 
+              <div class="min-w-0 md:col-span-5">
+                <label
+                  :for="`auto-load-model-${index}`"
+                  class="mb-1 block text-sm font-medium text-gray-700"
+                >
+                  자동 적재 모델
+                </label>
+                <select
+                  :id="`auto-load-model-${index}`"
+                  v-model="config.analysisModelId"
+                  class="w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm outline-none focus:border-gray-500"
+                >
+                  <option value="">사용 안 함</option>
+                  <template v-for="model in analysisModelOptions" :key="model.analysisModelId">
+                    <option
+                      v-if="
+                        model.analysisModelId === config.analysisModelId ||
+                        (model.enabled === 'Y' &&
+                          isCompatibleAutoLoadModel(config.transformRuleId, model))
+                      "
+                      :value="model.analysisModelId"
+                    >
+                      {{ model.modelName }} (v{{ model.currentVersion }})
+                    </option>
+                  </template>
+                </select>
+              </div>
+
               <!-- 연결 해제 -->
-              <div class="flex justify-end md:col-span-2">
+              <div class="flex justify-end md:col-span-1">
                 <button
                   type="button"
                   class="rounded-md px-3 py-2 text-sm font-medium text-red-600 hover:bg-red-50"
@@ -2259,6 +2319,12 @@ onMounted(() => {
                   삭제
                 </button>
               </div>
+              <p
+                v-if="getAutoLoadModelMessage(config)"
+                class="text-xs text-amber-700 md:col-span-12"
+              >
+                자동 적재 중지 · {{ getAutoLoadModelMessage(config) }}
+              </p>
             </div>
           </div>
         </div>
@@ -2294,7 +2360,7 @@ onMounted(() => {
                 aria-hidden="true"
               ></span>
 
-              {{ processingAction === 'autoConfig' ? '저장 중...' : '자동 가공 설정 저장' }}
+              {{ processingAction === 'autoConfig' ? '저장 중...' : '자동 처리 설정 저장' }}
             </span>
           </button>
         </div>

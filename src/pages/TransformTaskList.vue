@@ -494,6 +494,13 @@ const getTransformStatus = (status) => {
   }
 }
 
+const autoLoadRegistrationLabels = {
+  PENDING: '적재 등록 대기',
+  REGISTERED: '적재 작업 등록 완료',
+  ALREADY_REGISTERED: '적재 작업 이미 등록됨',
+  FAILED: '자동 적재 등록 실패',
+}
+
 // 화면 초기화
 onMounted(async () => {
   await Promise.all([fetchExternalApiList(), fetchTransformRuleList()])
@@ -777,6 +784,18 @@ onUnmounted(() => {
                               >
                                 {{ getTransformStatus(history.status).label }}
                               </span>
+                              <p
+                                v-if="history.autoLoadStatus"
+                                class="mt-1 text-xs"
+                                :class="
+                                  history.autoLoadStatus === 'FAILED'
+                                    ? 'text-red-600'
+                                    : 'text-gray-600'
+                                "
+                                :title="history.autoLoadErrorMessage || undefined"
+                              >
+                                {{ autoLoadRegistrationLabels[history.autoLoadStatus] }}
+                              </p>
                             </td>
 
                             <td class="px-3 py-2">

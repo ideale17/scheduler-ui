@@ -144,6 +144,17 @@ const getEnabledLabel = (enabled) => {
   return enabled === 'Y' ? '사용' : '미사용'
 }
 
+const getAutoLoadStatus = (config) => {
+  if (!config.analysisModelId) return '사용 안 함'
+  if (config.ruleEnabled !== 'Y') return '중지 · 가공 규칙 사용 중지'
+  if (config.enabled !== 'Y') return '중지 · 자동 가공 미사용'
+  if (config.analysisModelEnabled !== 'Y') return '중지 · 적재 모델 사용 중지'
+  if (config.analysisModelTransformRuleVersionId !== config.transformRuleVersionId) {
+    return `중지 · 가공 버전 불일치 (모델은 가공 v${config.analysisModelTransformRuleVersionNo} 사용)`
+  }
+  return ''
+}
+
 const getEnabledClass = (enabled) => {
   return enabled === 'Y' ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-500'
 }
@@ -718,10 +729,10 @@ onMounted(() => {
               <tr>
                 <th class="px-4 py-3 text-center text-xs font-semibold text-gray-500">가공 규칙</th>
                 <th class="px-4 py-3 text-center text-xs font-semibold text-gray-500">현재 버전</th>
-                <th class="px-4 py-3 text-center text-xs font-semibold text-gray-500">
-                  규칙 사용 여부
-                </th>
                 <th class="px-4 py-3 text-center text-xs font-semibold text-gray-500">자동 가공</th>
+                <th class="px-4 py-3 text-center text-xs font-semibold text-gray-500">
+                  자동 적재 모델
+                </th>
               </tr>
             </thead>
 
@@ -740,19 +751,23 @@ onMounted(() => {
                 <td class="px-4 py-3 text-center">
                   <span
                     class="inline-flex rounded-full px-2.5 py-1 text-xs font-medium"
-                    :class="getEnabledClass(config.ruleEnabled)"
+                    :class="getEnabledClass(config.ruleEnabled === 'Y' ? config.enabled : 'N')"
                   >
-                    {{ getEnabledLabel(config.ruleEnabled) }}
+                    {{
+                      config.ruleEnabled === 'Y'
+                        ? getEnabledLabel(config.enabled)
+                        : '중지 · 규칙 사용 중지'
+                    }}
                   </span>
                 </td>
 
                 <td class="px-4 py-3 text-center">
-                  <span
-                    class="inline-flex rounded-full px-2.5 py-1 text-xs font-medium"
-                    :class="getEnabledClass(config.enabled)"
-                  >
-                    {{ getEnabledLabel(config.enabled) }}
+                  <span v-if="config.analysisModelId">
+                    {{ config.analysisModelName }} (v{{ config.analysisModelVersionNo }})
                   </span>
+                  <p v-if="getAutoLoadStatus(config)" class="text-xs text-gray-600">
+                    {{ getAutoLoadStatus(config) }}
+                  </p>
                 </td>
               </tr>
             </tbody>
