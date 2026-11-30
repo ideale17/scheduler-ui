@@ -27,6 +27,7 @@ const searchForm = ref({
   startDate: '',
   endDate: '',
   loadStatus: 'ALL',
+  loadMode: '',
 })
 
 let appliedSearch = { ...searchForm.value }
@@ -237,12 +238,13 @@ const fetchAnalysisLoads = async (page = 1) => {
   if (!analysisModelId) return
 
   try {
-    // 2. 다음 페이지에도 최초 조회에 적용한 날짜와 적재 상태를 사용한다.
+    // 2. 다음 페이지에도 최초 조회에 적용한 검색 조건을 사용한다.
     const { data } = await getAnalysisLoadList({
       analysisModelId,
       startDate: appliedSearch.startDate || undefined,
       endDate: appliedSearch.endDate || undefined,
       loadStatus: appliedSearch.loadStatus,
+      loadMode: appliedSearch.loadMode || undefined,
       page,
       size: pageSize,
     })
@@ -347,6 +349,7 @@ const resetSearch = () => {
     startDate: '',
     endDate: '',
     loadStatus: 'ALL',
+    loadMode: '',
   }
 
   // 2. 기본 조건으로 첫 페이지부터 조회한다.
@@ -637,6 +640,17 @@ onUnmounted(() => {
         </div>
 
         <div class="min-w-0 flex-[1_1_9rem]">
+          <label for="analysis-load-mode" class="mb-1 block text-sm font-medium text-gray-700">
+            적재 방식
+          </label>
+          <select id="analysis-load-mode" v-model="searchForm.loadMode" :class="inputClass">
+            <option value="">전체</option>
+            <option value="AUTO">자동</option>
+            <option value="MANUAL">수동</option>
+          </select>
+        </div>
+
+        <div class="min-w-0 flex-[1_1_9rem]">
           <label for="analysis-load-status" class="mb-1 block text-sm font-medium text-gray-700">
             적재 상태
           </label>
@@ -740,6 +754,7 @@ onUnmounted(() => {
               <th class="px-4 py-3 text-center">Raw Data ID</th>
               <th class="px-4 py-3 text-center">가공일시</th>
               <th class="px-4 py-3 text-center">매핑 여부</th>
+              <th class="px-4 py-3 text-center">적재 방식</th>
               <th class="px-4 py-3 text-center">적재 상태</th>
             </tr>
           </thead>
@@ -796,6 +811,11 @@ onUnmounted(() => {
                 </span>
               </td>
 
+              <!-- 적재 방식 -->
+              <td class="px-4 py-3 text-center">
+                {{ result.isAutoLoad === true ? '자동' : '수동' }}
+              </td>
+
               <!-- 적재 상태 -->
               <td class="px-4 py-3 text-center">
                 <span :class="getAnalysisLoadStatusClass(result.analysisLoadStatus)">
@@ -805,8 +825,13 @@ onUnmounted(() => {
             </tr>
 
             <!-- 목록 안내 -->
-            <tr v-if="!resultList.length && (!selectedModelId || isLoadingResults || currentPage > 0)">
-              <td :colspan="showTaskRegistration ? 9 : 8" class="px-4 py-8 text-center text-gray-500">
+            <tr
+              v-if="!resultList.length && (!selectedModelId || isLoadingResults || currentPage > 0)"
+            >
+              <td
+                :colspan="showTaskRegistration ? 10 : 9"
+                class="px-4 py-8 text-center text-gray-500"
+              >
                 <template v-if="!selectedModelId">
                   적재 모델을 선택하면 가공 결과 목록이 표시됩니다.
                 </template>
