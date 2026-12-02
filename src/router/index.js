@@ -31,6 +31,7 @@ import AnalysisModelEdit from '@/pages/AnalysisModelEdit.vue'
 import AnalysisLoadList from '@/pages/AnalysisLoadList.vue'
 import AnalysisLoadResultList from '@/pages/AnalysisLoadResultList.vue'
 import AiAnalysis from '@/pages/AiAnalysis.vue'
+import RealEstateAnalysis from '@/pages/RealEstateAnalysis.vue'
 
 const routes = [
   { path: '/login', component: LoginView, meta: { requiresAuth: false, public: true } },
@@ -231,6 +232,14 @@ const routes = [
         component: AiAnalysis,
         meta: {
           title: 'AI 데이터 분석',
+          requiresAuth: true,
+        },
+      },
+      {
+        path: 'ai-analysis/real-estate',
+        component: RealEstateAnalysis,
+        meta: {
+          title: '실거래 분석',
           requiresAuth: true,
         },
       },

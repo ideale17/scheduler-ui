@@ -58,7 +58,10 @@ const menuGroups = [
   },
   {
     label: 'AI ANALYSIS',
-    menus: [{ to: '/ai-analysis', label: 'AI 데이터 분석', match: 'aiAnalysis' }],
+    menus: [
+      { to: '/ai-analysis', label: 'AI 데이터 분석', match: 'aiAnalysis' },
+      { to: '/ai-analysis/real-estate', label: '실거래 분석', match: 'realEstateAnalysis' },
+    ],
   },
   // {
   //   label: 'SYSTEM',
@@ -109,6 +112,9 @@ const isActive = (menu) => {
 
     case 'aiAnalysis':
       return route.path === '/ai-analysis'
+
+    case 'realEstateAnalysis':
+      return route.path === '/ai-analysis/real-estate'
 
     case 'schedulerInfo':
       return route.path === '/schedulerInfo'
