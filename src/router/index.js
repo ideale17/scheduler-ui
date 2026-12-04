@@ -22,6 +22,7 @@ import TransformRuleDetail from '@/pages/TransformRuleDetail.vue'
 import TransformRuleAdd from '@/pages/TransformRuleAdd.vue'
 import TransformRuleEdit from '@/pages/TransformRuleEdit.vue'
 import TransformTaskList from '@/pages/TransformTaskList.vue'
+import TransformExecutionHistory from '@/pages/TransformExecutionHistory.vue'
 import TransformResultList from '@/pages/TransformResultList.vue'
 import TransformResultDetail from '@/pages/TransformResultDetail.vue'
 import AnalysisModelList from '@/pages/AnalysisModelList.vue'
@@ -158,6 +159,14 @@ const routes = [
         component: TransformTaskList,
         meta: {
           title: '가공 대상 관리',
+          requiresAuth: true,
+        },
+      },
+      {
+        path: 'transform-task/history',
+        component: TransformExecutionHistory,
+        meta: {
+          title: '가공 실행 이력',
           requiresAuth: true,
         },
       },
