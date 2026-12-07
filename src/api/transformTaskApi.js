@@ -9,7 +9,3 @@ export const getTransformTaskHistory = (rawDataId) => {
     params: { rawDataId },
   })
 }
-
-export const getTransformExecutionHistory = (params, signal) => {
-  return http.get('/transform-task/history/list', { params, signal })
-}

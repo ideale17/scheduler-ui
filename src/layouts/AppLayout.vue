@@ -33,7 +33,6 @@ const menuGroups = [
     menus: [
       { to: '/transform-rule', label: '가공 규칙 관리', match: 'transformRule' },
       { to: '/transform-task', label: '가공 대상 관리', match: 'transformTask' },
-      { to: '/transform-task/history', label: '가공 실행 이력', match: 'transformExecutionHistory' },
       { to: '/transform-result', label: '가공 결과', match: 'transformResult' },
     ],
   },
@@ -98,9 +97,6 @@ const isActive = (menu) => {
 
     case 'transformTask':
       return route.path === '/transform-task'
-
-    case 'transformExecutionHistory':
-      return route.path === '/transform-task/history'
 
     case 'transformResult':
       return route.path === '/transform-result' || route.path.startsWith('/transform-result/')
