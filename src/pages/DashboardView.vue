@@ -15,47 +15,32 @@ const apiListError = ref('')
 const pipelineCards = [
   {
     title: '수집',
-    countLabel: '오늘 Raw Data 수집',
-    countKey: 'todayRawDataCount',
     metrics: [
-      { label: 'Raw Data 수집', key: 'recentRawDataCount' },
-      { label: 'API 실행 성공', key: 'recentApiSuccessCount', color: 'text-green-700' },
-      { label: 'API 실행 실패', key: 'recentApiFailedCount', color: 'text-red-700' },
+      { label: '수집', key: 'collectedCount' },
+      { label: '성공', key: 'apiSuccessCount', color: 'text-green-700' },
+      { label: '실패', key: 'apiFailedCount', color: 'text-red-700' },
     ],
     linkLabel: 'API 실행 이력',
   },
   {
     title: '가공',
-    countLabel: '현재 가공 대기',
-    countKey: 'pendingTransformCount',
+    pendingKey: 'pendingTransformCount',
     metrics: [
-      { label: '가공 작업 등록', key: 'recentTransformCreatedCount' },
-      { label: '가공 성공', key: 'recentTransformSuccessCount', color: 'text-green-700' },
-      { label: '가공 실패', key: 'recentTransformFailedCount', color: 'text-red-700' },
+      { label: '가공 등록', key: 'transformCreatedCount' },
+      { label: '성공', key: 'transformSuccessCount', color: 'text-green-700' },
+      { label: '실패', key: 'transformFailedCount', color: 'text-red-700' },
     ],
     linkLabel: '가공 대상 관리',
     link: '/transform-task',
   },
   {
-    title: '자동 적재 등록',
-    countLabel: '현재 등록 대기',
-    countKey: 'pendingAutoLoadCount',
+    title: '적재',
+    pendingKey: 'pendingLoadCount',
+    warning: { label: '자동 등록 실패', key: 'autoLoadRegistrationFailedCount' },
     metrics: [
-      { label: '자동 등록 대상 발생', key: 'recentAutoLoadEligibleCount' },
-      { label: '신규 등록', key: 'recentAutoLoadRegisteredCount', color: 'text-green-700' },
-      { label: '등록 실패', key: 'recentAutoLoadFailedCount', color: 'text-red-700' },
-    ],
-    linkLabel: '적재 대상 관리',
-    link: '/analysis-load',
-  },
-  {
-    title: '실제 적재',
-    countLabel: '현재 실행 대기',
-    countKey: 'pendingLoadCount',
-    metrics: [
-      { label: '적재 작업 등록', key: 'recentLoadCreatedCount' },
-      { label: '적재 작업 성공', key: 'recentLoadSuccessCount', color: 'text-green-700' },
-      { label: '적재 작업 실패', key: 'recentLoadFailedCount', color: 'text-red-700' },
+      { label: '적재 등록', key: 'loadCreatedCount' },
+      { label: '성공', key: 'loadSuccessCount', color: 'text-green-700' },
+      { label: '실패', key: 'loadFailedCount', color: 'text-red-700' },
     ],
     linkLabel: '적재 대상 관리',
     link: '/analysis-load',
@@ -110,6 +95,11 @@ const pipelineSummary = computed(() =>
     ? dashboard.value?.pipelineSummary
     : null,
 )
+
+const pipelinePeriod = computed(() => {
+  const queriedDate = dashboard.value?.queriedAt?.substring(0, 10)
+  return queriedDate ? `오늘 ${queriedDate} 00:00 ~ 현재` : ''
+})
 
 const apiHistoryLink = computed(() => {
   const api = externalApis.value.find(
@@ -196,7 +186,12 @@ onMounted(() => {
 
     <section class="rounded border bg-white p-5">
       <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <h4 class="font-semibold">데이터 처리 현황</h4>
+        <div>
+          <h4 class="font-semibold">데이터 처리 현황</h4>
+          <p v-if="pipelineSummary && pipelinePeriod" class="mt-1 text-sm text-gray-500">
+            {{ pipelinePeriod }}
+          </p>
+        </div>
         <select
           v-model="selectedExternalApiId"
           aria-label="데이터 처리 현황 API"
@@ -219,40 +214,71 @@ onMounted(() => {
 
       <div
         v-if="pipelineSummary"
-        class="grid grid-cols-[repeat(auto-fit,minmax(min(100%,13rem),1fr))] gap-3"
+        class="grid gap-3 lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)_auto_minmax(0,1fr)] lg:gap-2"
       >
-        <article
-          v-for="card in pipelineCards"
-          :key="card.countKey"
-          class="flex min-w-0 flex-col rounded border bg-gray-50 p-4"
-        >
-          <h5 class="font-semibold">{{ card.title }}</h5>
-          <p class="mt-2 text-sm text-gray-500">{{ card.countLabel }}</p>
-          <p class="mt-1 break-words text-2xl font-semibold tabular-nums">
-            {{ formatCount(pipelineSummary[card.countKey]) }}
-          </p>
-
-          <p class="mt-3 border-t pt-3 text-xs text-gray-500">최근 1시간</p>
-          <dl class="mb-3 mt-2 space-y-1.5 text-sm">
-            <div
-              v-for="metric in card.metrics"
-              :key="metric.key"
-              class="flex flex-wrap items-baseline justify-between gap-x-2"
-            >
-              <dt>{{ metric.label }}</dt>
-              <dd class="tabular-nums" :class="metric.color">
-                {{ formatCount(pipelineSummary[metric.key]) }}건
-              </dd>
-            </div>
-          </dl>
-
-          <RouterLink
-            :to="card.link ?? apiHistoryLink"
-            class="mt-auto border-t pt-3 text-sm text-gray-600 underline hover:text-gray-900"
+        <template v-for="(card, index) in pipelineCards" :key="card.title">
+          <div
+            v-if="index > 0"
+            aria-hidden="true"
+            class="hidden items-center text-gray-400 lg:flex"
           >
-            {{ card.linkLabel }}
-          </RouterLink>
-        </article>
+            <svg
+              class="h-5 w-5"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <path d="M5 12h14" />
+              <path d="m13 6 6 6-6 6" />
+            </svg>
+          </div>
+
+          <article class="flex min-w-0 flex-col rounded border bg-gray-50 p-4">
+            <div class="flex flex-wrap items-baseline justify-between gap-2">
+              <h5 class="font-semibold">{{ card.title }}</h5>
+              <div class="flex flex-wrap justify-end gap-1.5 text-xs">
+                <span
+                  v-if="card.warning && pipelineSummary[card.warning.key] > 0"
+                  class="rounded-full border border-red-200 bg-red-50 px-2 py-0.5 text-red-700"
+                >
+                  {{ card.warning.label }} {{ formatCount(pipelineSummary[card.warning.key]) }}건
+                </span>
+                <span
+                  v-if="card.pendingKey"
+                  class="rounded-full bg-gray-200 px-2 py-0.5 text-gray-700"
+                >
+                  대기 {{ formatCount(pipelineSummary[card.pendingKey]) }}건
+                </span>
+              </div>
+            </div>
+
+            <dl class="mb-3 mt-4 grid grid-cols-3 gap-2">
+              <div
+                v-for="metric in card.metrics"
+                :key="metric.key"
+                class="min-w-0 rounded border bg-white p-2.5 text-center"
+              >
+                <dt class="text-xs text-gray-600">{{ metric.label }}</dt>
+                <dd
+                  class="mt-1 break-words text-xl font-semibold tabular-nums"
+                  :class="metric.color"
+                >
+                  {{ formatCount(pipelineSummary[metric.key]) }}
+                </dd>
+              </div>
+            </dl>
+
+            <RouterLink
+              :to="card.link ?? apiHistoryLink"
+              class="mt-auto border-t pt-3 text-sm text-gray-600 underline hover:text-gray-900"
+            >
+              {{ card.linkLabel }}
+            </RouterLink>
+          </article>
+        </template>
       </div>
 
       <p v-else-if="isLoading" role="status" class="py-4 text-sm text-gray-500">
