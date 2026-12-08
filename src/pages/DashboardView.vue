@@ -40,11 +40,11 @@ const pipelineCards = [
     warning: { label: '자동 등록 실패', key: 'autoLoadRegistrationFailedCount' },
     metrics: [
       { label: '적재 등록', key: 'loadCreatedCount' },
-      { label: '성공', key: 'loadSuccessCount', color: 'text-green-700' },
-      { label: '실패', key: 'loadFailedCount', color: 'text-red-700' },
+      { label: '성공', key: 'loadSuccessCount', color: 'text-green-700', status: 'SUCCESS' },
+      { label: '실패', key: 'loadFailedCount', color: 'text-red-700', status: 'FAILED' },
     ],
-    linkLabel: '적재 대상 관리',
-    link: '/analysis-load',
+    linkLabel: '적재 실행 이력',
+    dailyLinkPath: '/analysis-load/history',
   },
 ]
 
@@ -272,7 +272,7 @@ onMounted(() => {
                   :class="metric.color"
                 >
                   <RouterLink
-                    v-if="card.dailyLinkPath && metric.status"
+                    v-if="metric.status"
                     :to="getDailyLink(card.dailyLinkPath, metric.status)"
                     :title="`오늘 ${card.title} ${metric.label} 이력 보기`"
                     class="underline-offset-4 hover:underline"
@@ -287,7 +287,7 @@ onMounted(() => {
             </dl>
 
             <RouterLink
-              :to="card.dailyLinkPath ? getDailyLink(card.dailyLinkPath) : card.link"
+              :to="getDailyLink(card.dailyLinkPath)"
               class="mt-auto border-t pt-3 text-sm text-gray-600 underline hover:text-gray-900"
             >
               {{ card.linkLabel }}

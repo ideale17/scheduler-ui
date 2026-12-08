@@ -18,3 +18,10 @@ export const getAnalysisLoadResults = (searchParams) => {
     params: searchParams,
   })
 }
+
+// 적재 작업 단위의 성공·실패 이력 조회
+export const getAnalysisLoadHistory = (searchParams) => {
+  return http.get('/analysis-load/history', {
+    params: searchParams,
+  })
+}

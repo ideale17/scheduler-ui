@@ -29,6 +29,7 @@ import AnalysisModelDetail from '@/pages/AnalysisModelDetail.vue'
 import AnalysisModelAdd from '@/pages/AnalysisModelAdd.vue'
 import AnalysisModelEdit from '@/pages/AnalysisModelEdit.vue'
 import AnalysisLoadList from '@/pages/AnalysisLoadList.vue'
+import AnalysisLoadHistory from '@/pages/AnalysisLoadHistory.vue'
 import AnalysisLoadResultList from '@/pages/AnalysisLoadResultList.vue'
 import AiAnalysis from '@/pages/AiAnalysis.vue'
 import RealEstateAnalysis from '@/pages/RealEstateAnalysis.vue'
@@ -216,6 +217,14 @@ const routes = [
         component: AnalysisLoadList,
         meta: {
           title: '적재 대상 관리',
+          requiresAuth: true,
+        },
+      },
+      {
+        path: 'analysis-load/history',
+        component: AnalysisLoadHistory,
+        meta: {
+          title: '적재 실행 이력',
           requiresAuth: true,
         },
       },

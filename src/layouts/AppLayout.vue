@@ -50,6 +50,11 @@ const menuGroups = [
         match: 'analysisLoad',
       },
       {
+        to: '/analysis-load/history',
+        label: '적재 실행 이력',
+        match: 'analysisLoadHistory',
+      },
+      {
         to: '/analysis-load/results',
         label: '적재 데이터 조회',
         match: 'analysisLoadResult',
@@ -107,6 +112,8 @@ const isActive = (menu) => {
     case 'analysisLoad':
       return route.path === '/analysis-load'
 
+    case 'analysisLoadHistory':
+      return route.path === '/analysis-load/history'
     case 'analysisLoadResult':
       return route.path === '/analysis-load/results'
 
