@@ -1,12 +1,12 @@
 <script setup>
-import { computed, nextTick, onUnmounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
   getExternalApiCallHistory,
   getExternalApiCallHistoryDetail,
   getExternalApiCallAttemptDetail,
 } from '@/api/externalApiCallHistoryApi'
-import { restartExternalApi } from '@/api/externalApi'
+import { getExternalApiList, restartExternalApi } from '@/api/externalApi'
 import { useAuthStore } from '@/stores/authStore'
 import { useToastStore } from '@/stores/toastStore'
 
@@ -24,6 +24,9 @@ const detailList = ref([])
 const detailLoading = ref(false)
 const isLoading = ref(false)
 const errorMessage = ref('')
+
+// External API 검색조건 목록
+const externalApiList = ref([])
 
 // 최신 요청만 결과에 반영하기 위한 식별자
 let listRequestId = 0
@@ -116,7 +119,7 @@ const goAttemptRawDataDetail = () => {
 }
 
 const searchCondition = ref({
-  apiName: '',
+  externalApiId: '',
   status: '',
   fireInstanceId: '',
   startDate: '',
@@ -167,7 +170,7 @@ const visiblePages = computed(() => {
 // URL Query를 화면의 검색조건과 페이지에 반영한다.
 const applyRouteQuery = () => {
   searchCondition.value = {
-    apiName: queryValue(route.query.apiName),
+    externalApiId: queryValue(route.query.externalApiId),
     status: queryValue(route.query.status),
     fireInstanceId: queryValue(route.query.fireInstanceId),
     startDate: queryValue(route.query.startDate),
@@ -199,7 +202,7 @@ const fetchCallHistoryList = async () => {
 
   // URL에 확정된 조건만 조회에 사용한다.
   const params = {
-    apiName: queryValue(route.query.apiName),
+    externalApiId: queryValue(route.query.externalApiId),
     status: queryValue(route.query.status),
     fireInstanceId: queryValue(route.query.fireInstanceId),
     startDate: queryValue(route.query.startDate),
@@ -290,7 +293,7 @@ const searchCallHistory = async () => {
   }
 
   await updateRouteQuery({
-    apiName: searchCondition.value.apiName.trim() || undefined,
+    externalApiId: searchCondition.value.externalApiId || undefined,
     status: searchCondition.value.status || undefined,
     fireInstanceId: searchCondition.value.fireInstanceId || undefined,
     startDate: searchCondition.value.startDate || undefined,
@@ -304,7 +307,7 @@ const searchCallHistory = async () => {
 
 const resetSearchCondition = async () => {
   searchCondition.value = {
-    apiName: '',
+    externalApiId: '',
     status: '',
     fireInstanceId: '',
     startDate: '',
@@ -321,7 +324,7 @@ const changePage = async (page) => {
   }
 
   await updateRouteQuery({
-    apiName: queryValue(route.query.apiName) || undefined,
+    externalApiId: queryValue(route.query.externalApiId) || undefined,
     status: queryValue(route.query.status) || undefined,
     fireInstanceId: queryValue(route.query.fireInstanceId) || undefined,
     startDate: queryValue(route.query.startDate) || undefined,
@@ -416,9 +419,24 @@ const goRawDataList = (executionId) => {
   })
 }
 
+// External API 검색조건 목록 조회
+const fetchExternalApiOptions = async () => {
+  try {
+    const response = await getExternalApiList()
+    externalApiList.value = Array.isArray(response.data) ? response.data : []
+  } catch (error) {
+    console.error('External API 목록 조회 실패:', error)
+    errorMessage.value = 'External API 목록을 불러오지 못했습니다.'
+  }
+}
+
+onMounted(() => {
+  fetchExternalApiOptions()
+})
+
 watch(
   [
-    () => route.query.apiName,
+    () => route.query.externalApiId,
     () => route.query.status,
     () => route.query.fireInstanceId,
     () => route.query.startDate,
@@ -485,14 +503,22 @@ onUnmounted(() => {
     <div class="rounded-lg border border-gray-200 bg-white p-4">
       <div class="flex flex-wrap items-end gap-x-4 gap-y-3">
         <div class="min-w-0 flex-[1_1_9rem]">
-          <label class="mb-1 block text-sm font-medium text-gray-700">API명</label>
+          <label class="mb-1 block text-sm font-medium text-gray-700">External API</label>
 
-          <input
-            v-model="searchCondition.apiName"
-            type="text"
-            class="w-full rounded-md border border-gray-300 px-3 py-2 text-sm outline-none focus:border-gray-500"
-            placeholder="API명"
-          />
+          <select
+            v-model="searchCondition.externalApiId"
+            class="w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm outline-none focus:border-gray-500"
+          >
+            <option value="">전체 API</option>
+
+            <option
+              v-for="api in externalApiList"
+              :key="api.externalApiId"
+              :value="String(api.externalApiId)"
+            >
+              {{ api.apiName }}
+            </option>
+          </select>
         </div>
 
         <div class="min-w-0 flex-[1_1_9rem]">
@@ -510,7 +536,7 @@ onUnmounted(() => {
         </div>
 
         <div class="min-w-0 flex-[1_1_9rem]">
-          <label class="mb-1 block text-sm font-medium text-gray-700">시작일</label>
+          <label class="mb-1 block text-sm font-medium text-gray-700">처리 시작일</label>
 
           <input
             v-model="searchCondition.startDate"
@@ -520,7 +546,7 @@ onUnmounted(() => {
         </div>
 
         <div class="min-w-0 flex-[1_1_9rem]">
-          <label class="mb-1 block text-sm font-medium text-gray-700">종료일</label>
+          <label class="mb-1 block text-sm font-medium text-gray-700">처리 종료일</label>
 
           <input
             v-model="searchCondition.endDate"

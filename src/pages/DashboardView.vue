@@ -17,31 +17,22 @@ const pipelineCards = [
     title: '수집',
     metrics: [
       { label: '수집', key: 'collectedCount' },
-      { label: '성공', key: 'apiSuccessCount', color: 'text-green-700' },
-      { label: '실패', key: 'apiFailedCount', color: 'text-red-700' },
+      { label: '성공', key: 'apiSuccessCount', color: 'text-green-700', status: 'SUCCESS' },
+      { label: '실패', key: 'apiFailedCount', color: 'text-red-700', status: 'FAILED' },
     ],
     linkLabel: 'API 실행 이력',
+    dailyLinkPath: '/externalApi/history',
   },
   {
     title: '가공',
     pendingKey: 'pendingTransformCount',
     metrics: [
       { label: '가공 등록', key: 'transformCreatedCount' },
-      {
-        label: '성공',
-        key: 'transformSuccessCount',
-        color: 'text-green-700',
-        transformStatus: 'SUCCESS',
-      },
-      {
-        label: '실패',
-        key: 'transformFailedCount',
-        color: 'text-red-700',
-        transformStatus: 'FAILED',
-      },
+      { label: '성공', key: 'transformSuccessCount', color: 'text-green-700', status: 'SUCCESS' },
+      { label: '실패', key: 'transformFailedCount', color: 'text-red-700', status: 'FAILED' },
     ],
     linkLabel: '가공 결과',
-    transformResultLink: true,
+    dailyLinkPath: '/transform-result',
   },
   {
     title: '적재',
@@ -111,21 +102,11 @@ const pipelinePeriod = computed(() => {
   return queriedDate ? `오늘 ${queriedDate} 00:00 ~ 현재` : ''
 })
 
-const apiHistoryLink = computed(() => {
-  const api = externalApis.value.find(
-    ({ externalApiId }) => String(externalApiId) === selectedExternalApiId.value,
-  )
-  return {
-    path: '/externalApi/history',
-    query: api?.apiName ? { apiName: api.apiName } : {},
-  }
-})
-
-// 오늘 처리된 가공 작업을 가공 결과 화면에서 조회한다. 상태가 없으면 전체 상태를 조회한다.
-const getTransformResultLink = (status) => {
+// 오늘 처리된 이력을 선택한 API 조건으로 조회한다. 상태가 없으면 전체 상태를 조회한다.
+const getDailyLink = (path, status) => {
   const queriedDate = dashboard.value?.queriedAt?.substring(0, 10)
   return {
-    path: '/transform-result',
+    path,
     query: {
       externalApiId: appliedExternalApiId.value || undefined,
       status,
@@ -291,9 +272,9 @@ onMounted(() => {
                   :class="metric.color"
                 >
                   <RouterLink
-                    v-if="metric.transformStatus"
-                    :to="getTransformResultLink(metric.transformStatus)"
-                    :title="`오늘 가공 ${metric.label} 작업 보기`"
+                    v-if="card.dailyLinkPath && metric.status"
+                    :to="getDailyLink(card.dailyLinkPath, metric.status)"
+                    :title="`오늘 ${card.title} ${metric.label} 이력 보기`"
                     class="underline-offset-4 hover:underline"
                   >
                     {{ formatCount(pipelineSummary[metric.key]) }}
@@ -306,9 +287,7 @@ onMounted(() => {
             </dl>
 
             <RouterLink
-              :to="
-                card.transformResultLink ? getTransformResultLink() : (card.link ?? apiHistoryLink)
-              "
+              :to="card.dailyLinkPath ? getDailyLink(card.dailyLinkPath) : card.link"
               class="mt-auto border-t pt-3 text-sm text-gray-600 underline hover:text-gray-900"
             >
               {{ card.linkLabel }}

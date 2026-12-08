@@ -129,7 +129,7 @@ const viewCallHistory = (externalApi) => {
   router.push({
     path: '/externalApi/history',
     query: {
-      apiName: externalApi.apiName,
+      externalApiId: externalApi.externalApiId,
     },
   })
 }
