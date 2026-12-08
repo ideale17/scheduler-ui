@@ -15,9 +15,26 @@ const transformRuleList = ref([])
 const isLoading = ref(false)
 const errorMessage = ref('')
 
+// 처리 상태
+const transformStatuses = {
+  SUCCESS: { label: '성공', className: 'bg-green-100 text-green-700' },
+  FAILED: { label: '실패', className: 'bg-red-100 text-red-700' },
+  PENDING: { label: '대기', className: 'bg-yellow-100 text-yellow-700' },
+  RUNNING: { label: '실행 중', className: 'bg-blue-100 text-blue-700' },
+}
+
+const requestTypeLabels = {
+  SCHEDULED: '자동',
+  MANUAL: '수동',
+}
+
+// 실패 사유 상세를 펼친 가공 작업 ID
+const expandedTaskId = ref(null)
+
 const searchCondition = ref({
   externalApiId: '',
   transformRuleId: '',
+  status: '',
   startDate: '',
   endDate: '',
 })
@@ -40,6 +57,7 @@ const currentPage = computed(() => {
 const getQueryParams = () => ({
   externalApiId: queryValue(route.query.externalApiId),
   transformRuleId: queryValue(route.query.transformRuleId),
+  status: queryValue(route.query.status),
   startDate: queryValue(route.query.startDate),
   endDate: queryValue(route.query.endDate),
   page: currentPage.value,
@@ -80,6 +98,7 @@ const applyRouteQuery = () => {
   searchCondition.value = {
     externalApiId: queryValue(route.query.externalApiId),
     transformRuleId: queryValue(route.query.transformRuleId),
+    status: queryValue(route.query.status),
     startDate: queryValue(route.query.startDate),
     endDate: queryValue(route.query.endDate),
   }
@@ -110,6 +129,7 @@ const fetchTransformResultList = async () => {
 
   isLoading.value = true
   errorMessage.value = ''
+  expandedTaskId.value = null
 
   try {
     const response = await getTransformResultList(params)
@@ -175,6 +195,7 @@ const searchTransformResult = async () => {
   await updateRouteQuery({
     externalApiId: searchCondition.value.externalApiId || undefined,
     transformRuleId: searchCondition.value.transformRuleId || undefined,
+    status: searchCondition.value.status || undefined,
     startDate: searchCondition.value.startDate || undefined,
     endDate: searchCondition.value.endDate || undefined,
     page: '1',
@@ -186,6 +207,7 @@ const resetSearchCondition = async () => {
   searchCondition.value = {
     externalApiId: '',
     transformRuleId: '',
+    status: '',
     startDate: '',
     endDate: '',
   }
@@ -202,6 +224,7 @@ const changePage = async (page) => {
   await updateRouteQuery({
     externalApiId: queryValue(route.query.externalApiId) || undefined,
     transformRuleId: queryValue(route.query.transformRuleId) || undefined,
+    status: queryValue(route.query.status) || undefined,
     startDate: queryValue(route.query.startDate) || undefined,
     endDate: queryValue(route.query.endDate) || undefined,
     page: String(page),
@@ -215,6 +238,15 @@ const goTransformResultDetail = (transformResultId) => {
     query: route.query,
   })
 }
+
+// 실패 사유 상세 펼침
+const toggleErrorMessage = (transformTaskId) => {
+  expandedTaskId.value = expandedTaskId.value === transformTaskId ? null : transformTaskId
+}
+
+// 상태 표시
+const getTransformStatus = (status) =>
+  transformStatuses[status] || { label: status || '-', className: 'bg-gray-100 text-gray-700' }
 
 // 날짜 표시
 const formatDateTime = (dateTime) => {
@@ -230,6 +262,7 @@ watch(
   [
     () => route.query.externalApiId,
     () => route.query.transformRuleId,
+    () => route.query.status,
     () => route.query.startDate,
     () => route.query.endDate,
     () => route.query.page,
@@ -296,7 +329,22 @@ onUnmounted(() => {
         </div>
 
         <div class="min-w-0 flex-[1_1_9rem]">
-          <label class="mb-1 block text-sm font-medium text-gray-700">가공 시작일</label>
+          <label class="mb-1 block text-sm font-medium text-gray-700">처리 상태</label>
+
+          <select
+            v-model="searchCondition.status"
+            class="w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm outline-none focus:border-gray-500"
+          >
+            <option value="">전체 상태</option>
+
+            <option v-for="(status, code) in transformStatuses" :key="code" :value="code">
+              {{ status.label }}
+            </option>
+          </select>
+        </div>
+
+        <div class="min-w-0 flex-[1_1_9rem]">
+          <label class="mb-1 block text-sm font-medium text-gray-700">처리 시작일</label>
 
           <input
             v-model="searchCondition.startDate"
@@ -306,7 +354,7 @@ onUnmounted(() => {
         </div>
 
         <div class="min-w-0 flex-[1_1_9rem]">
-          <label class="mb-1 block text-sm font-medium text-gray-700">가공 종료일</label>
+          <label class="mb-1 block text-sm font-medium text-gray-700">처리 종료일</label>
 
           <input
             v-model="searchCondition.endDate"
@@ -361,56 +409,99 @@ onUnmounted(() => {
       <table class="w-full text-sm">
         <thead class="border-b border-gray-200 bg-gray-50">
           <tr>
-            <th class="px-4 py-3 text-center text-xs font-semibold text-gray-500">결과 ID</th>
+            <th class="px-4 py-3 text-center text-xs font-semibold text-gray-500">작업 ID</th>
+            <th class="px-4 py-3 text-center text-xs font-semibold text-gray-500">Raw Data ID</th>
             <th class="px-4 py-3 text-center text-xs font-semibold text-gray-500">API명</th>
             <th class="px-4 py-3 text-center text-xs font-semibold text-gray-500">가공 규칙</th>
             <th class="px-4 py-3 text-center text-xs font-semibold text-gray-500">버전</th>
-            <th class="px-4 py-3 text-center text-xs font-semibold text-gray-500">Raw Data ID</th>
-            <th class="px-4 py-3 text-center text-xs font-semibold text-gray-500">가공일시</th>
+            <th class="px-4 py-3 text-center text-xs font-semibold text-gray-500">요청</th>
+            <th class="px-4 py-3 text-center text-xs font-semibold text-gray-500">상태</th>
+            <th class="px-4 py-3 text-center text-xs font-semibold text-gray-500">처리 일시</th>
             <th class="px-4 py-3 text-center text-xs font-semibold text-gray-500">상세</th>
           </tr>
         </thead>
 
         <tbody class="divide-y divide-gray-100">
-          <tr
-            v-for="item in transformResultList"
-            :key="item.transformResultId"
-            class="hover:bg-gray-50"
-          >
-            <td class="px-4 py-3 text-center text-gray-600">
-              {{ item.transformResultId }}
-            </td>
+          <template v-for="item in transformResultList" :key="item.transformTaskId">
+            <tr class="hover:bg-gray-50">
+              <td class="px-4 py-3 text-center text-gray-600">
+                {{ item.transformTaskId }}
+              </td>
 
-            <td class="px-4 py-3 text-center font-medium text-gray-900">
-              {{ item.apiName || `API #${item.externalApiId}` }}
-            </td>
+              <td class="px-4 py-3 text-center text-gray-600">
+                {{ item.rawDataId }}
+              </td>
 
-            <td class="px-4 py-3 text-center text-gray-700">
-              {{ item.ruleName }}
-            </td>
+              <td class="px-4 py-3 text-center font-medium text-gray-900">
+                {{ item.apiName || `API #${item.externalApiId}` }}
+              </td>
 
-            <td class="px-4 py-3 text-center text-gray-600">
-              v{{ item.versionNo }} ({{ item.dataFormat }})
-            </td>
+              <td class="px-4 py-3 text-center text-gray-700">
+                {{ item.ruleName }}
+              </td>
 
-            <td class="px-4 py-3 text-center text-gray-600">
-              {{ item.rawDataId }}
-            </td>
+              <td class="px-4 py-3 text-center text-gray-600">
+                v{{ item.versionNo }} ({{ item.dataFormat }})
+              </td>
 
-            <td class="whitespace-nowrap px-4 py-3 text-center text-gray-600">
-              {{ formatDateTime(item.createdAt) }}
-            </td>
+              <td class="px-4 py-3 text-center text-gray-600">
+                {{ requestTypeLabels[item.requestType] || item.requestType || '-' }}
+              </td>
 
-            <td class="px-4 py-3 text-center">
-              <button
-                type="button"
-                class="rounded-md border border-gray-300 bg-white px-3 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50"
-                @click="goTransformResultDetail(item.transformResultId)"
-              >
-                상세
-              </button>
-            </td>
-          </tr>
+              <td class="px-4 py-3 text-center">
+                <span
+                  :class="[
+                    'inline-flex whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-medium',
+                    getTransformStatus(item.status).className,
+                  ]"
+                >
+                  {{ getTransformStatus(item.status).label }}
+                </span>
+              </td>
+
+              <td class="whitespace-nowrap px-4 py-3 text-center text-gray-600">
+                {{ formatDateTime(item.processedAt) }}
+              </td>
+
+              <td class="px-4 py-3 text-center">
+                <!-- 성공: 결과 상세 이동 -->
+                <button
+                  v-if="item.status === 'SUCCESS' && item.transformResultId"
+                  type="button"
+                  class="rounded-md border border-gray-300 bg-white px-3 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50"
+                  @click="goTransformResultDetail(item.transformResultId)"
+                >
+                  상세
+                </button>
+
+                <!-- 실패: 실패 사유 펼침 -->
+                <button
+                  v-else-if="item.status === 'FAILED'"
+                  type="button"
+                  class="rounded-md border border-gray-300 bg-white px-3 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50"
+                  :aria-expanded="expandedTaskId === item.transformTaskId"
+                  @click="toggleErrorMessage(item.transformTaskId)"
+                >
+                  {{ expandedTaskId === item.transformTaskId ? '닫기' : '상세' }}
+                </button>
+
+                <span v-else class="text-gray-400">-</span>
+              </td>
+            </tr>
+
+            <!-- 실패 사유 상세 -->
+            <tr v-if="item.status === 'FAILED' && expandedTaskId === item.transformTaskId">
+              <td colspan="9" class="bg-gray-50 p-4">
+                <div class="rounded-md border border-red-200 bg-red-50 p-3">
+                  <div class="mb-1 text-sm font-semibold text-red-700">가공 실패 사유</div>
+
+                  <div class="whitespace-pre-wrap break-all text-sm text-red-700">
+                    {{ item.errorMessage || '기록된 실패 사유가 없습니다.' }}
+                  </div>
+                </div>
+              </td>
+            </tr>
+          </template>
         </tbody>
       </table>
     </div>
