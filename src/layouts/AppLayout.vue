@@ -1,5 +1,5 @@
 <script setup>
-import { computed } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/authStore'
 import AppToast from '@/components/AppToast.vue'
@@ -131,6 +131,17 @@ const isActive = (menu) => {
   }
 }
 
+// 폰 화면(md 미만)에서 왼쪽 메뉴 드로어의 열림 여부
+const isMenuOpen = ref(false)
+
+// 메뉴를 눌러 화면이 바뀌면 드로어를 닫는다.
+watch(
+  () => route.fullPath,
+  () => {
+    isMenuOpen.value = false
+  },
+)
+
 const pageTitle = computed(() => route.meta.title || '')
 
 // Pinia에 저장된 로그인 사용자 이름을 사용한다.
@@ -155,8 +166,21 @@ const logout = async () => {
     <!-- 전체 관리자 화면에서 사용하는 공통 알림 -->
     <AppToast />
 
-    <!-- 왼쪽 메뉴 -->
-    <aside class="min-h-screen w-60 shrink-0 border-r border-gray-200 bg-white">
+    <!-- 폰 화면에서 메뉴가 열렸을 때 본문을 가리는 배경 -->
+    <div
+      v-if="isMenuOpen"
+      class="fixed inset-0 z-30 bg-black/40 md:hidden"
+      @click="isMenuOpen = false"
+    ></div>
+
+    <!-- 왼쪽 메뉴 (md 이상은 고정, 폰 화면은 햄버거 버튼으로 여닫는 드로어) -->
+    <aside
+      :class="[
+        'fixed inset-y-0 left-0 z-40 w-60 shrink-0 overflow-y-auto border-r border-gray-200 bg-white transition-transform duration-200',
+        'md:static md:z-auto md:min-h-screen md:translate-x-0 md:overflow-visible',
+        isMenuOpen ? 'translate-x-0' : '-translate-x-full',
+      ]"
+    >
       <!-- 서비스명 -->
       <RouterLink
         to="/"
@@ -205,12 +229,29 @@ const logout = async () => {
     <!-- 메인 영역 -->
     <main class="flex min-w-0 flex-1 flex-col">
       <!-- 상단바 -->
-      <header class="flex h-16 items-center justify-between border-b border-gray-200 bg-white px-6">
-        <h2 class="text-xl font-semibold text-gray-900">
-          {{ pageTitle }}
-        </h2>
+      <header
+        class="flex h-16 items-center justify-between gap-3 border-b border-gray-200 bg-white px-4 md:px-6"
+      >
+        <div class="flex min-w-0 items-center gap-2">
+          <!-- 폰 화면에서만 보이는 메뉴 버튼 -->
+          <button
+            type="button"
+            class="-ml-1 rounded-md p-2 text-gray-600 hover:bg-gray-100 md:hidden"
+            aria-label="메뉴 열기"
+            :aria-expanded="isMenuOpen"
+            @click="isMenuOpen = true"
+          >
+            <svg class="h-5 w-5" viewBox="0 0 20 20" fill="none" stroke="currentColor">
+              <path stroke-linecap="round" stroke-width="1.75" d="M3 5h14M3 10h14M3 15h14" />
+            </svg>
+          </button>
 
-        <div class="flex items-center gap-3">
+          <h2 class="truncate text-lg font-semibold text-gray-900 md:text-xl">
+            {{ pageTitle }}
+          </h2>
+        </div>
+
+        <div class="flex shrink-0 items-center gap-3">
           <div v-if="username" class="flex items-center gap-2">
             <div
               class="flex h-8 w-8 items-center justify-center rounded-full bg-gray-100 text-sm font-semibold text-gray-600"
@@ -218,7 +259,7 @@ const logout = async () => {
               {{ username.charAt(0).toUpperCase() }}
             </div>
 
-            <span class="text-sm text-gray-600">
+            <span class="hidden text-sm text-gray-600 sm:inline">
               {{ username }}
             </span>
           </div>
@@ -234,7 +275,7 @@ const logout = async () => {
       </header>
 
       <!-- 본문 영역 -->
-      <section class="min-w-0 flex-1 bg-gray-50 p-6">
+      <section class="min-w-0 flex-1 bg-gray-50 p-4 md:p-6">
         <RouterView />
       </section>
     </main>
