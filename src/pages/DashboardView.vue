@@ -27,11 +27,21 @@ const pipelineCards = [
     pendingKey: 'pendingTransformCount',
     metrics: [
       { label: '가공 등록', key: 'transformCreatedCount' },
-      { label: '성공', key: 'transformSuccessCount', color: 'text-green-700' },
-      { label: '실패', key: 'transformFailedCount', color: 'text-red-700' },
+      {
+        label: '성공',
+        key: 'transformSuccessCount',
+        color: 'text-green-700',
+        transformStatus: 'SUCCESS',
+      },
+      {
+        label: '실패',
+        key: 'transformFailedCount',
+        color: 'text-red-700',
+        transformStatus: 'FAILED',
+      },
     ],
-    linkLabel: '가공 대상 관리',
-    link: '/transform-task',
+    linkLabel: '가공 결과',
+    transformResultLink: true,
   },
   {
     title: '적재',
@@ -110,6 +120,20 @@ const apiHistoryLink = computed(() => {
     query: api?.apiName ? { apiName: api.apiName } : {},
   }
 })
+
+// 오늘 처리된 가공 작업을 가공 결과 화면에서 조회한다. 상태가 없으면 전체 상태를 조회한다.
+const getTransformResultLink = (status) => {
+  const queriedDate = dashboard.value?.queriedAt?.substring(0, 10)
+  return {
+    path: '/transform-result',
+    query: {
+      externalApiId: appliedExternalApiId.value || undefined,
+      status,
+      startDate: queriedDate,
+      endDate: queriedDate,
+    },
+  }
+}
 
 const fetchDashboardInfo = async () => {
   if (isLoading.value) return
@@ -266,13 +290,25 @@ onMounted(() => {
                   class="mt-1 break-words text-xl font-semibold tabular-nums"
                   :class="metric.color"
                 >
-                  {{ formatCount(pipelineSummary[metric.key]) }}
+                  <RouterLink
+                    v-if="metric.transformStatus"
+                    :to="getTransformResultLink(metric.transformStatus)"
+                    :title="`오늘 가공 ${metric.label} 작업 보기`"
+                    class="underline-offset-4 hover:underline"
+                  >
+                    {{ formatCount(pipelineSummary[metric.key]) }}
+                  </RouterLink>
+                  <template v-else>
+                    {{ formatCount(pipelineSummary[metric.key]) }}
+                  </template>
                 </dd>
               </div>
             </dl>
 
             <RouterLink
-              :to="card.link ?? apiHistoryLink"
+              :to="
+                card.transformResultLink ? getTransformResultLink() : (card.link ?? apiHistoryLink)
+              "
               class="mt-auto border-t pt-3 text-sm text-gray-600 underline hover:text-gray-900"
             >
               {{ card.linkLabel }}
