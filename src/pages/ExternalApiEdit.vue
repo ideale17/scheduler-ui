@@ -18,7 +18,7 @@ import {
   getTransformAutoConfigList,
   updateTransformAutoConfigs,
 } from '@/api/transformAutoConfigApi'
-import { MAX_TOTAL_REQUEST_COUNT } from '@/utils/externalApiLimits'
+import { useExternalApiLimits } from '@/utils/externalApiLimits'
 import { moveToField, setFieldError } from '@/utils/formValidation'
 
 const route = useRoute()
@@ -143,6 +143,9 @@ const pagingConfigured = ref(false)
 
 const params = ref([])
 const loading = ref(true)
+
+const { maxTotalRequestCount, loadExternalApiLimits, exceedsMaxTotalRequestCount } =
+  useExternalApiLimits()
 const savedAuthType = ref('NONE')
 
 // 자동 가공 규칙 설정
@@ -432,8 +435,8 @@ const validateParamRepeat = (param) => {
       return '반복 목록 값을 하나 이상 입력해주세요.'
     }
 
-    if (values.length > MAX_TOTAL_REQUEST_COUNT) {
-      return `반복 목록은 최대 ${MAX_TOTAL_REQUEST_COUNT}개까지 입력할 수 있습니다.`
+    if (exceedsMaxTotalRequestCount(values.length)) {
+      return `반복 목록은 최대 ${maxTotalRequestCount.value}개까지 입력할 수 있습니다.`
     }
 
     if (values.some((value) => value.length > 2000)) {
@@ -486,8 +489,8 @@ const validateParamRepeat = (param) => {
       return '반복 간격은 1 이상이어야 합니다.'
     }
 
-    if (getRepeatValueCount(param) > MAX_TOTAL_REQUEST_COUNT) {
-      return `기간 반복은 최대 ${MAX_TOTAL_REQUEST_COUNT}개까지 생성할 수 있습니다.`
+    if (exceedsMaxTotalRequestCount(getRepeatValueCount(param))) {
+      return `기간 반복은 최대 ${maxTotalRequestCount.value}개까지 생성할 수 있습니다.`
     }
 
     return ''
@@ -861,8 +864,8 @@ const validateParams = () => {
   }
 
   // 5. 전체 반복 조합 수를 제한한다.
-  if (expectedCombinationCount.value > MAX_TOTAL_REQUEST_COUNT) {
-    alert(`전체 파라미터 조합은 최대 ${MAX_TOTAL_REQUEST_COUNT}개까지 생성할 수 있습니다.`)
+  if (exceedsMaxTotalRequestCount(expectedCombinationCount.value)) {
+    alert(`전체 파라미터 조합은 최대 ${maxTotalRequestCount.value}개까지 생성할 수 있습니다.`)
     return false
   }
 
@@ -1235,6 +1238,7 @@ const saveAutoConfigs = async () => {
 
 onMounted(() => {
   fetchExternalApi()
+  loadExternalApiLimits()
 })
 </script>
 
@@ -2083,8 +2087,10 @@ onMounted(() => {
               ></textarea>
 
               <p class="mt-1 text-xs text-gray-500">
-                쉼표 또는 줄바꿈으로 구분합니다. 최대
-                {{ MAX_TOTAL_REQUEST_COUNT.toLocaleString() }}개까지 입력할 수 있습니다.
+                쉼표 또는 줄바꿈으로 구분합니다.
+                <template v-if="maxTotalRequestCount !== null">
+                  최대 {{ maxTotalRequestCount.toLocaleString() }}개까지 입력할 수 있습니다.
+                </template>
               </p>
 
               <p class="mt-1 text-xs text-gray-500">
@@ -2175,18 +2181,22 @@ onMounted(() => {
           <span
             class="font-semibold"
             :class="
-              expectedCombinationCount > MAX_TOTAL_REQUEST_COUNT ? 'text-red-600' : 'text-gray-900'
+              exceedsMaxTotalRequestCount(expectedCombinationCount)
+                ? 'text-red-600'
+                : 'text-gray-900'
             "
           >
             {{ expectedCombinationCount.toLocaleString() }}개
           </span>
-          <span class="ml-1 text-gray-500"
-            >(최대 {{ MAX_TOTAL_REQUEST_COUNT.toLocaleString() }}개)</span
-          >
-          <p class="mt-1 text-xs text-gray-500">
-            페이징을 사용하면 페이지 요청까지 합쳐 실행 1회 최대
-            {{ MAX_TOTAL_REQUEST_COUNT.toLocaleString() }}건까지 호출하며, 넘으면 실행이 중단됩니다.
-          </p>
+          <template v-if="maxTotalRequestCount !== null">
+            <span class="ml-1 text-gray-500"
+              >(최대 {{ maxTotalRequestCount.toLocaleString() }}개)</span
+            >
+            <p class="mt-1 text-xs text-gray-500">
+              페이징을 사용하면 페이지 요청까지 합쳐 실행 1회 최대
+              {{ maxTotalRequestCount.toLocaleString() }}건까지 호출하며, 넘으면 실행이 중단됩니다.
+            </p>
+          </template>
         </div>
 
         <!-- 파라미터 추가 및 저장 -->

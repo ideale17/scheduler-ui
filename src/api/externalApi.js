@@ -23,6 +23,11 @@ export const getExternalApiParams = (externalApiId) => {
   })
 }
 
+// External API 등록·수정 화면에서 사용할 실행 한도 조회
+export const getExternalApiLimits = () => {
+  return http.get('/external-api/limits')
+}
+
 // External API 페이징 설정 조회
 export const getExternalApiPaging = (externalApiId) => {
   return http.get('/external-api/paging', {
