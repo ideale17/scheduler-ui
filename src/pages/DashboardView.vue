@@ -16,11 +16,12 @@ const pipelineCards = [
   {
     title: '수집',
     metrics: [
-      { label: '수집', key: 'collectedCount' },
+      { label: '실행', key: 'apiExecutionCount' },
       { label: '성공', key: 'apiSuccessCount', color: 'text-green-700', status: 'SUCCESS' },
       { label: '실패', key: 'apiFailedCount', color: 'text-red-700', status: 'FAILED' },
     ],
     linkLabel: 'API 실행 이력',
+    subCount: { label: '수집 데이터', key: 'collectedCount' },
     dailyLinkPath: '/externalApi/history',
   },
   {
@@ -286,12 +287,17 @@ onMounted(() => {
               </div>
             </dl>
 
-            <RouterLink
-              :to="getDailyLink(card.dailyLinkPath)"
-              class="mt-auto border-t pt-3 text-sm text-gray-600 underline hover:text-gray-900"
-            >
-              {{ card.linkLabel }}
-            </RouterLink>
+            <div class="mt-auto flex flex-wrap items-baseline gap-x-1.5 border-t pt-3 text-sm">
+              <RouterLink
+                :to="getDailyLink(card.dailyLinkPath)"
+                class="text-gray-600 underline hover:text-gray-900"
+              >
+                {{ card.linkLabel }}
+              </RouterLink>
+              <span v-if="card.subCount" class="text-xs text-gray-500">
+                · {{ card.subCount.label }} {{ formatCount(pipelineSummary[card.subCount.key]) }}건
+              </span>
+            </div>
           </article>
         </template>
       </div>
