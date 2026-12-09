@@ -3,7 +3,7 @@ import { computed, nextTick, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useToastStore } from '@/stores/toastStore'
 import { createExternalApi } from '@/api/externalApi'
-import { MAX_COMBINATION_COUNT } from '@/utils/externalApiLimits'
+import { MAX_TOTAL_REQUEST_COUNT } from '@/utils/externalApiLimits'
 import { setFieldError } from '@/utils/formValidation'
 
 const router = useRouter()
@@ -299,8 +299,8 @@ const validateParamRepeat = (param) => {
       return '반복 목록 값을 입력해주세요.'
     }
 
-    if (values.length > 100) {
-      return '반복 목록은 최대 100개까지 등록할 수 있습니다.'
+    if (values.length > MAX_TOTAL_REQUEST_COUNT) {
+      return `반복 목록은 최대 ${MAX_TOTAL_REQUEST_COUNT}개까지 등록할 수 있습니다.`
     }
 
     if (values.some((value) => value.length > 2000)) {
@@ -353,8 +353,8 @@ const validateParamRepeat = (param) => {
       return '반복 간격은 1 이상이어야 합니다.'
     }
 
-    if (getRepeatValueCount(param) > 100) {
-      return '기간 반복은 최대 100개의 값을 생성할 수 있습니다.'
+    if (getRepeatValueCount(param) > MAX_TOTAL_REQUEST_COUNT) {
+      return `기간 반복은 최대 ${MAX_TOTAL_REQUEST_COUNT}개의 값을 생성할 수 있습니다.`
     }
 
     return ''
@@ -642,8 +642,8 @@ const validateForm = () => {
   }
 
   // 10. 전체 반복 조합 수를 검증한다.
-  if (expectedCombinationCount.value > MAX_COMBINATION_COUNT) {
-    alert(`External API 반복 조합은 최대 ${MAX_COMBINATION_COUNT}개까지 설정할 수 있습니다.`)
+  if (expectedCombinationCount.value > MAX_TOTAL_REQUEST_COUNT) {
+    alert(`External API 반복 조합은 최대 ${MAX_TOTAL_REQUEST_COUNT}개까지 설정할 수 있습니다.`)
     return false
   }
 
@@ -1514,7 +1514,8 @@ watch(
               ></textarea>
 
               <p class="mt-1 text-xs text-gray-500">
-                줄바꿈 또는 쉼표로 구분해서 입력합니다. 최대 100개까지 등록할 수 있습니다.
+                줄바꿈 또는 쉼표로 구분해서 입력합니다. 최대
+                {{ MAX_TOTAL_REQUEST_COUNT.toLocaleString() }}개까지 등록할 수 있습니다.
               </p>
             </div>
 
@@ -1614,19 +1615,22 @@ watch(
             <div class="text-xl font-semibold text-gray-900">
               {{ expectedCombinationCount.toLocaleString() }}개
             </div>
-            <p class="mt-1 text-xs text-gray-500">최대 {{ MAX_COMBINATION_COUNT }}개</p>
+            <p class="mt-1 text-xs text-gray-500">
+              최대 {{ MAX_TOTAL_REQUEST_COUNT.toLocaleString() }}개
+            </p>
           </div>
         </div>
 
         <p
-          v-if="expectedCombinationCount > MAX_COMBINATION_COUNT"
+          v-if="expectedCombinationCount > MAX_TOTAL_REQUEST_COUNT"
           class="mt-2 text-xs text-red-600"
         >
           허용된 조합 수를 초과했습니다. 반복 목록이나 기간을 줄여주세요.
         </p>
 
         <p class="mt-2 text-xs text-gray-500">
-          실제 API 호출은 조합별 페이징 및 재시도 설정에 따라 추가로 발생할 수 있습니다.
+          페이징을 사용하면 페이지 요청까지 합쳐 실행 1회 최대
+          {{ MAX_TOTAL_REQUEST_COUNT.toLocaleString() }}건까지 호출하며, 넘으면 실행이 중단됩니다.
         </p>
       </div>
 
