@@ -481,6 +481,24 @@ const getExecutionType = (fireInstanceId) => {
   return fireInstanceId ? '스케줄 실행' : '즉시 실행'
 }
 
+// 재처리 방식을 표시한다. 일반 실행은 '-'로 표시한다.
+const getReprocessType = (reprocessMode) => {
+  if (reprocessMode === 'RESUME') {
+    return '이어서 실행'
+  }
+
+  if (reprocessMode === 'RESTART') {
+    return '처음부터 재실행'
+  }
+
+  return '-'
+}
+
+// 실행 ID(UUID)는 앞 8자리만 표시하고 전체 값은 마우스를 올렸을 때 보여 준다.
+const formatExecutionId = (executionId) => {
+  return executionId ? executionId.substring(0, 8) : '-'
+}
+
 // Job 실행 이력에서 이동한 경우에만 복귀 경로를 사용한다.
 const returnToJobHistory = computed(() => {
   const returnTo = route.query.returnTo
@@ -716,6 +734,9 @@ onUnmounted(() => {
         <thead class="border-b border-gray-200 bg-gray-50">
           <tr>
             <th class="px-4 py-3 text-center text-xs font-semibold uppercase text-gray-500">
+              실행 ID
+            </th>
+            <th class="px-4 py-3 text-center text-xs font-semibold uppercase text-gray-500">
               API명
             </th>
             <th class="px-4 py-3 text-center text-xs font-semibold uppercase text-gray-500">
@@ -740,6 +761,9 @@ onUnmounted(() => {
               실행 구분
             </th>
             <th class="px-4 py-3 text-center text-xs font-semibold uppercase text-gray-500">
+              재처리
+            </th>
+            <th class="px-4 py-3 text-center text-xs font-semibold uppercase text-gray-500">
               상세
             </th>
           </tr>
@@ -748,6 +772,13 @@ onUnmounted(() => {
         <tbody class="divide-y divide-gray-100">
           <template v-for="history in historyList" :key="history.executionId">
             <tr class="transition-colors hover:bg-gray-50">
+              <td
+                class="whitespace-nowrap px-4 py-3 text-center font-mono text-xs text-gray-600"
+                :title="history.executionId"
+              >
+                {{ formatExecutionId(history.executionId) }}
+              </td>
+
               <td class="px-4 py-3 text-center font-medium text-gray-900">
                 {{ history.apiName || `API #${history.externalApiId}` }}
               </td>
@@ -795,6 +826,10 @@ onUnmounted(() => {
                 {{ getExecutionType(history.fireInstanceId) }}
               </td>
 
+              <td class="px-4 py-3 text-center text-gray-600">
+                {{ getReprocessType(history.reprocessMode) }}
+              </td>
+
               <td class="px-4 py-3 text-center">
                 <button
                   type="button"
@@ -808,7 +843,7 @@ onUnmounted(() => {
 
             <!-- 상세 -->
             <tr v-if="selectedHistoryId === history.executionId">
-              <td colspan="9" class="bg-gray-50 p-4">
+              <td colspan="11" class="bg-gray-50 p-4">
                 <div
                   v-if="history.status === 'FAILED'"
                   class="mb-4 flex flex-wrap items-start justify-between gap-3 rounded-md border border-red-200 bg-red-50 p-3"
