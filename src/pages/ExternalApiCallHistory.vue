@@ -5,8 +5,9 @@ import {
   getExternalApiCallHistory,
   getExternalApiCallHistoryDetail,
   getExternalApiCallAttemptDetail,
+  getExternalApiResumePoint,
 } from '@/api/externalApiCallHistoryApi'
-import { getExternalApiList, restartExternalApi } from '@/api/externalApi'
+import { getExternalApiList, restartExternalApi, resumeExternalApi } from '@/api/externalApi'
 import { useAuthStore } from '@/stores/authStore'
 import { useToastStore } from '@/stores/toastStore'
 
@@ -17,6 +18,15 @@ const authStore = useAuthStore()
 
 const toastStore = useToastStore()
 const restartingExecutionId = ref(null)
+const resumingExecutionId = ref(null)
+
+// 처음부터 재실행 또는 이어서 실행이 진행 중이면 두 버튼을 모두 막는다.
+const isReprocessing = computed(
+  () => restartingExecutionId.value !== null || resumingExecutionId.value !== null,
+)
+
+// 선택한 실패 실행의 이어서 실행 시작 지점
+const resumePoint = ref(null)
 
 const historyList = ref([])
 const selectedHistoryId = ref(null)
@@ -31,6 +41,7 @@ const externalApiList = ref([])
 // 최신 요청만 결과에 반영하기 위한 식별자
 let listRequestId = 0
 let detailRequestId = 0
+let resumePointRequestId = 0
 
 // 호출 시도 상세 모달 상태
 const isAttemptModalOpen = ref(false)
@@ -241,12 +252,21 @@ const fetchCallHistoryList = async () => {
   }
 }
 
+// 서버가 보낸 오류 메시지가 있으면 사용하고, 없으면 기본 메시지를 사용한다.
+const getResponseMessage = (error, defaultMessage) => {
+  const responseMessage = error.response?.data
+
+  return typeof responseMessage === 'string' && responseMessage.trim()
+    ? responseMessage
+    : defaultMessage
+}
+
 const restartHistory = async (history) => {
   if (
     authStore.isGuest ||
     history.status !== 'FAILED' ||
     !history.executionId ||
-    restartingExecutionId.value
+    isReprocessing.value
   ) {
     return
   }
@@ -268,18 +288,103 @@ const restartHistory = async (history) => {
     await restartExternalApi(history.executionId)
     toastStore.success('API 재실행 완료', `${apiName} 재실행이 완료되었습니다.`)
   } catch (error) {
-    const responseMessage = error.response?.data
-    const message =
-      typeof responseMessage === 'string' && responseMessage.trim()
-        ? responseMessage
-        : 'API 재실행 중 오류가 발생했습니다.'
-
-    toastStore.error('API 재실행 실패', message)
+    toastStore.error(
+      'API 재실행 실패',
+      getResponseMessage(error, 'API 재실행 중 오류가 발생했습니다.'),
+    )
   } finally {
     await fetchCallHistoryList()
+    await fetchResumePoint(history.executionId)
     restartingExecutionId.value = null
   }
 }
+
+const resumeHistory = async (history) => {
+  if (
+    authStore.isGuest ||
+    history.status !== 'FAILED' ||
+    !history.executionId ||
+    !canResume.value ||
+    isReprocessing.value
+  ) {
+    return
+  }
+
+  const apiName = history.apiName || `API #${history.externalApiId}`
+
+  if (
+    !confirm(
+      `${apiName}을(를) ${resumeStartLabel.value}부터 이어서 실행하시겠습니까?\n` +
+        '이미 성공한 조합은 다시 호출하지 않으며, 인증은 현재 설정을 사용합니다.',
+    )
+  ) {
+    return
+  }
+
+  resumingExecutionId.value = history.executionId
+
+  try {
+    await resumeExternalApi(history.executionId)
+    toastStore.success('API 이어서 실행 완료', `${apiName} 이어서 실행이 완료되었습니다.`)
+  } catch (error) {
+    toastStore.error(
+      'API 이어서 실행 실패',
+      getResponseMessage(error, 'API 이어서 실행 중 오류가 발생했습니다.'),
+    )
+  } finally {
+    await fetchCallHistoryList()
+    await fetchResumePoint(history.executionId)
+    resumingExecutionId.value = null
+  }
+}
+
+// 실패한 실행이면 이어서 실행할 시작 조합과 남은 조합 수를 조회한다.
+const fetchResumePoint = async (executionId) => {
+  const currentRequestId = ++resumePointRequestId
+  resumePoint.value = null
+
+  // 목록에서 실패가 아닌 실행으로 확인되면 조회하지 않는다.
+  const history = historyList.value.find((item) => item.executionId === executionId)
+
+  if (!executionId || (history && history.status !== 'FAILED')) {
+    return
+  }
+
+  try {
+    const response = await getExternalApiResumePoint(executionId)
+
+    if (currentRequestId === resumePointRequestId) {
+      resumePoint.value = response.data || null
+    }
+  } catch (error) {
+    // 과거 실행처럼 이어서 실행할 수 없는 경우에는 '처음부터 재실행'만 표시한다.
+    if (currentRequestId === resumePointRequestId) {
+      resumePoint.value = null
+    }
+
+    if (error.response?.status !== 409) {
+      console.error('External API 이어서 실행 위치 조회 실패:', error)
+    }
+  }
+}
+
+// 이미 다른 실행으로 재처리한 실패 실행인지 확인한다.
+const isAlreadyReprocessed = computed(() => resumePoint.value?.reprocessedYn === 'Y')
+
+const canResume = computed(
+  () => resumePoint.value?.remainingCombinationCount > 0 && !isAlreadyReprocessed.value,
+)
+
+// 예: '#549 조합', '#549 조합 3페이지'
+const resumeStartLabel = computed(() => {
+  if (!resumePoint.value) {
+    return ''
+  }
+
+  const { combinationNo, pageNo } = resumePoint.value
+
+  return pageNo ? `#${combinationNo} 조합 ${pageNo}페이지` : `#${combinationNo} 조합`
+})
 
 // 검색
 const searchCallHistory = async () => {
@@ -376,6 +481,24 @@ const getExecutionType = (fireInstanceId) => {
   return fireInstanceId ? '스케줄 실행' : '즉시 실행'
 }
 
+// 재처리 방식을 표시한다. 일반 실행은 '-'로 표시한다.
+const getReprocessType = (reprocessMode) => {
+  if (reprocessMode === 'RESUME') {
+    return '이어서 실행'
+  }
+
+  if (reprocessMode === 'RESTART') {
+    return '처음부터 재실행'
+  }
+
+  return '-'
+}
+
+// 실행 ID(UUID)는 앞 8자리만 표시하고 전체 값은 마우스를 올렸을 때 보여 준다.
+const formatExecutionId = (executionId) => {
+  return executionId ? executionId.substring(0, 8) : '-'
+}
+
 // Job 실행 이력에서 이동한 경우에만 복귀 경로를 사용한다.
 const returnToJobHistory = computed(() => {
   const returnTo = route.query.returnTo
@@ -459,6 +582,7 @@ watch(
       typeof selectedExecutionId === 'string' && selectedExecutionId ? selectedExecutionId : null
 
     detailList.value = []
+    fetchResumePoint(selectedHistoryId.value)
 
     if (!selectedHistoryId.value) {
       detailLoading.value = false
@@ -494,6 +618,7 @@ watch(
 onUnmounted(() => {
   listRequestId++
   detailRequestId++
+  resumePointRequestId++
 })
 </script>
 
@@ -609,6 +734,9 @@ onUnmounted(() => {
         <thead class="border-b border-gray-200 bg-gray-50">
           <tr>
             <th class="px-4 py-3 text-center text-xs font-semibold uppercase text-gray-500">
+              실행 ID
+            </th>
+            <th class="px-4 py-3 text-center text-xs font-semibold uppercase text-gray-500">
               API명
             </th>
             <th class="px-4 py-3 text-center text-xs font-semibold uppercase text-gray-500">
@@ -633,6 +761,9 @@ onUnmounted(() => {
               실행 구분
             </th>
             <th class="px-4 py-3 text-center text-xs font-semibold uppercase text-gray-500">
+              재처리
+            </th>
+            <th class="px-4 py-3 text-center text-xs font-semibold uppercase text-gray-500">
               상세
             </th>
           </tr>
@@ -641,6 +772,13 @@ onUnmounted(() => {
         <tbody class="divide-y divide-gray-100">
           <template v-for="history in historyList" :key="history.executionId">
             <tr class="transition-colors hover:bg-gray-50">
+              <td
+                class="whitespace-nowrap px-4 py-3 text-center font-mono text-xs text-gray-600"
+                :title="history.executionId"
+              >
+                {{ formatExecutionId(history.executionId) }}
+              </td>
+
               <td class="px-4 py-3 text-center font-medium text-gray-900">
                 {{ history.apiName || `API #${history.externalApiId}` }}
               </td>
@@ -688,6 +826,10 @@ onUnmounted(() => {
                 {{ getExecutionType(history.fireInstanceId) }}
               </td>
 
+              <td class="px-4 py-3 text-center text-gray-600">
+                {{ getReprocessType(history.reprocessMode) }}
+              </td>
+
               <td class="px-4 py-3 text-center">
                 <button
                   type="button"
@@ -701,7 +843,7 @@ onUnmounted(() => {
 
             <!-- 상세 -->
             <tr v-if="selectedHistoryId === history.executionId">
-              <td colspan="9" class="bg-gray-50 p-4">
+              <td colspan="11" class="bg-gray-50 p-4">
                 <div
                   v-if="history.status === 'FAILED'"
                   class="mb-4 flex flex-wrap items-start justify-between gap-3 rounded-md border border-red-200 bg-red-50 p-3"
@@ -712,21 +854,46 @@ onUnmounted(() => {
                     <div class="break-all text-sm text-red-700">
                       {{ history.errorMessage || '기록된 실패 사유가 없습니다.' }}
                     </div>
+
+                    <!-- 이어서 실행할 시작 지점 또는 이미 재처리했다는 안내를 표시한다. -->
+                    <div v-if="isAlreadyReprocessed" class="mt-1 text-sm text-red-900">
+                      이미 재처리한 실행입니다. 가장 최근 재처리 실행에서 다시 시도하세요.
+                    </div>
+                    <div v-else-if="canResume" class="mt-1 text-sm text-red-900">
+                      전체 {{ resumePoint.totalCombinationCount }}개 조합 중
+                      {{ resumeStartLabel }}부터 이어서 실행할 수 있습니다. (남은 조합
+                      {{ resumePoint.remainingCombinationCount }}개)
+                    </div>
                   </div>
 
-                  <button
-                    v-if="history.executionId"
-                    type="button"
-                    :disabled="authStore.isGuest || restartingExecutionId !== null"
-                    class="shrink-0 rounded-md border border-red-200 bg-white px-3 py-1.5 text-xs font-medium text-red-700 hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-50"
-                    @click="restartHistory(history)"
-                  >
-                    {{
-                      restartingExecutionId === history.executionId
-                        ? '재실행 중…'
-                        : '처음부터 재실행'
-                    }}
-                  </button>
+                  <div v-if="history.executionId" class="flex shrink-0 items-center gap-2">
+                    <button
+                      type="button"
+                      :disabled="authStore.isGuest || isReprocessing || isAlreadyReprocessed"
+                      class="rounded-md border border-red-200 bg-white px-3 py-1.5 text-xs font-medium text-red-700 hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-50"
+                      @click="restartHistory(history)"
+                    >
+                      {{
+                        restartingExecutionId === history.executionId
+                          ? '재실행 중…'
+                          : '처음부터 재실행'
+                      }}
+                    </button>
+
+                    <button
+                      v-if="canResume"
+                      type="button"
+                      :disabled="authStore.isGuest || isReprocessing"
+                      class="rounded-md bg-gray-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-gray-700 disabled:cursor-not-allowed disabled:opacity-50"
+                      @click="resumeHistory(history)"
+                    >
+                      {{
+                        resumingExecutionId === history.executionId
+                          ? '이어서 실행 중…'
+                          : `이어서 실행 (${resumePoint.remainingCombinationCount}개 조합)`
+                      }}
+                    </button>
+                  </div>
                 </div>
 
                 <div class="rounded-lg border border-gray-200 bg-white p-4">
@@ -745,6 +912,10 @@ onUnmounted(() => {
                         <tr>
                           <th class="px-3 py-2 text-center text-xs font-semibold text-gray-500">
                             요청순번
+                          </th>
+                          <!-- 파라미터 조합 순번. 이어서 실행해도 최초 실행과 같은 번호를 사용한다. -->
+                          <th class="px-3 py-2 text-center text-xs font-semibold text-gray-500">
+                            조합
                           </th>
                           <!-- 페이징 요청 시 실제 페이지 번호를 표시한다. -->
                           <th class="px-3 py-2 text-center text-xs font-semibold text-gray-500">
@@ -780,6 +951,10 @@ onUnmounted(() => {
                         >
                           <td class="px-3 py-2 text-center text-gray-600">
                             {{ detail.requestSequence }}
+                          </td>
+
+                          <td class="px-3 py-2 text-center text-gray-600">
+                            {{ detail.combinationNo ? `#${detail.combinationNo}` : '-' }}
                           </td>
 
                           <!-- 페이징을 사용하지 않은 경우에는 '-'를 표시한다. -->
