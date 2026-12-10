@@ -107,3 +107,10 @@ export const restartExternalApi = (executionId) => {
     params: { executionId },
   })
 }
+
+// 실패한 실행을 멈춘 조합과 페이지부터 이어서 실행한다.
+export const resumeExternalApi = (executionId) => {
+  return http.post('/external-api/resume', null, {
+    params: { executionId },
+  })
+}
