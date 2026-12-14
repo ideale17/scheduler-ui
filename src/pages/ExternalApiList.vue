@@ -125,11 +125,6 @@ const viewDetail = (externalApiId) => {
   router.push(`/externalApi/${externalApiId}`)
 }
 
-// 선택한 API 설정으로 채운 등록 화면으로 이동한다.
-const copyApi = (externalApiId) => {
-  router.push({ path: '/externalApi/add', query: { copyFrom: externalApiId } })
-}
-
 const viewCallHistory = (externalApi) => {
   router.push({
     path: '/externalApi/history',
@@ -341,16 +336,6 @@ onMounted(() => {
                   @click="executeApi(externalApi)"
                 >
                   즉시 실행
-                </button>
-
-                <button
-                  v-if="showAdminActions"
-                  type="button"
-                  :disabled="!authStore.isAdmin"
-                  class="rounded-md border border-gray-300 bg-white px-2.5 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50"
-                  @click="copyApi(externalApi.externalApiId)"
-                >
-                  복사
                 </button>
               </div>
             </td>
