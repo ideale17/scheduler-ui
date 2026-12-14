@@ -1,13 +1,20 @@
 <script setup>
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { useToastStore } from '@/stores/toastStore'
-import { createExternalApi } from '@/api/externalApi'
+import {
+  createExternalApi,
+  getExternalApi,
+  getExternalApiPaging,
+  getExternalApiParams,
+} from '@/api/externalApi'
+import { getTransformAutoConfigList } from '@/api/transformAutoConfigApi'
 import { getTransformRuleList } from '@/api/transformRuleApi'
 import { getAnalysisModelList } from '@/api/analysisModelApi'
 import { useExternalApiLimits } from '@/utils/externalApiLimits'
 import { setFieldError } from '@/utils/formValidation'
 
+const route = useRoute()
 const router = useRouter()
 
 const toastStore = useToastStore()
@@ -136,6 +143,8 @@ const autoConfigs = ref([])
 const autoConfigError = ref('')
 
 // 자동 가공 설정에 사용할 가공 규칙과 적재 모델 목록을 조회한다.
+let autoConfigOptionsLoading = Promise.resolve()
+
 const loadAutoConfigOptions = async () => {
   try {
     const [transformRuleResponse, analysisModelResponse] = await Promise.all([
@@ -218,6 +227,173 @@ const canAddAutoConfig = computed(() =>
       !autoConfigs.value.some((config) => config.transformRuleId === rule.transformRuleId),
   ),
 )
+
+// 복사 등록 원본 정보. 복사가 아니면 null이다.
+const copySource = ref(null)
+
+// 원본 정보를 채우는 동안 인증 방식 변경 감시가 입력값을 지우지 않도록 막는다.
+const isPrefilling = ref(false)
+
+// 비밀값을 비워 두면 원본 값을 쓸 수 있는지 확인한다.
+const canUseSourceAuthValue = computed(
+  () =>
+    copySource.value !== null &&
+    copySource.value.authType === externalApi.value.authType &&
+    copySource.value.authValueConfigured,
+)
+
+const canUseSourceAuthPassword = computed(
+  () =>
+    copySource.value !== null &&
+    copySource.value.authType === 'BASIC' &&
+    externalApi.value.authType === 'BASIC' &&
+    copySource.value.authPasswordConfigured,
+)
+
+// 파라미터 위치와 이름으로 원본 반복 목록 값을 찾는 키를 만든다.
+const getParamKey = (param) => `${param.paramLocation}:${param.paramName}`
+
+// 반복 목록 값 중 원본과 겹치는 값의 개수를 반환한다. 원본에 같은 파라미터가 없으면 null이다.
+const getSourceOverlapCount = (param) => {
+  const sourceValues = copySource.value?.repeatValues[getParamKey(param)]
+
+  if (!sourceValues) {
+    return null
+  }
+
+  return new Set(
+    parseRepeatValues(param.repeatValuesText).filter((value) => sourceValues.has(value)),
+  ).size
+}
+
+// 복사 원본 External API의 설정으로 등록 화면을 채운다.
+const loadCopySource = async (sourceExternalApiId) => {
+  try {
+    const [externalApiResponse, pagingResponse, paramsResponse, autoConfigResponse] =
+      await Promise.all([
+        getExternalApi(sourceExternalApiId),
+        getExternalApiPaging(sourceExternalApiId),
+        getExternalApiParams(sourceExternalApiId),
+        getTransformAutoConfigList(sourceExternalApiId),
+        autoConfigOptionsLoading,
+      ])
+
+    const source = externalApiResponse.data
+    const sourceParams = Array.isArray(paramsResponse.data) ? paramsResponse.data : []
+
+    isPrefilling.value = true
+
+    // 1. 기본 정보와 인증 정보를 채운다. 비밀값은 조회되지 않으므로 비워 둔다.
+    externalApi.value = {
+      apiName: `${source.apiName}_copy`,
+      apiUrl: source.apiUrl || '',
+      httpMethod: source.httpMethod || 'GET',
+      enabled: 'N',
+
+      authType: source.authType || 'NONE',
+      authLocation: source.authLocation || '',
+      authKey: source.authKey || '',
+      authValue: '',
+      authUsername: source.authUsername || '',
+      authPassword: '',
+
+      retryEnabled: source.retryEnabled ?? 'N',
+      maxRetryCount: source.retryEnabled === 'Y' ? (source.maxRetryCount ?? '') : '',
+      retryIntervalSec: source.retryEnabled === 'Y' ? (source.retryIntervalSec ?? '') : '',
+      description: source.description || '',
+    }
+
+    // 2. 페이징 설정을 채운다.
+    if (pagingResponse.data) {
+      const sourcePaging = pagingResponse.data
+
+      pagingEnabled.value = sourcePaging.enabled === 'N' ? 'N' : 'Y'
+      paging.value = {
+        enabled: 'Y',
+        paginationType: sourcePaging.paginationType ?? 'PAGE',
+        terminationType: sourcePaging.terminationType ?? 'TOTAL_COUNT',
+
+        pageParamLocation: sourcePaging.pageParamLocation ?? 'QUERY',
+        pageParamName: sourcePaging.pageParamName ?? '',
+        pageStart: sourcePaging.pageStart ?? 1,
+
+        sizeParamLocation: sourcePaging.sizeParamLocation ?? 'QUERY',
+        sizeParamName: sourcePaging.sizeParamName ?? '',
+        pageSize: sourcePaging.pageSize ?? '',
+
+        totalCountPath: sourcePaging.totalCountPath ?? '',
+        maxRequestCount: sourcePaging.maxRequestCount ?? 100,
+      }
+    }
+
+    // 3. 파라미터와 반복 목록을 채운다.
+    params.value = sourceParams.map((param) => ({
+      paramLocation: param.paramLocation,
+      paramName: param.paramName,
+      valueType: param.valueType,
+      paramValue: param.paramValue || '',
+      valueFormat: param.valueFormat || '',
+      offsetUnit: param.offsetUnit || '',
+      offsetValue: param.offsetValue ?? 0,
+      repeatType: param.repeatType || 'NONE',
+      repeatUnit: param.repeatUnit || '',
+      repeatStart: param.repeatStart ?? null,
+      repeatEnd: param.repeatEnd ?? null,
+      repeatStep: param.repeatStep ?? 1,
+      repeatValuesText: Array.isArray(param.repeatValues)
+        ? param.repeatValues.map((value) => value.paramValue).join('\n')
+        : '',
+      requiredYn: param.requiredYn || 'N',
+      sortOrder: param.sortOrder,
+      description: param.description || '',
+    }))
+
+    // 4. 자동 가공 설정을 채운다. 지금 연결할 수 없는 적재 모델은 비워 둔다.
+    autoConfigs.value = (Array.isArray(autoConfigResponse.data) ? autoConfigResponse.data : []).map(
+      (config) => {
+        const model = analysisModelOptions.value.find(
+          (item) => item.analysisModelId === config.analysisModelId,
+        )
+
+        return {
+          transformRuleId: config.transformRuleId,
+          enabled: config.enabled,
+          analysisModelId:
+            model &&
+            model.enabled === 'Y' &&
+            isCompatibleAutoLoadModel(config.transformRuleId, model)
+              ? config.analysisModelId
+              : '',
+        }
+      },
+    )
+
+    // 5. 원본 정보를 저장한다. 반복 목록 값은 겹침 확인에 사용한다.
+    copySource.value = {
+      externalApiId: source.externalApiId,
+      apiName: source.apiName,
+      authType: source.authType || 'NONE',
+      authValueConfigured: source.authValueConfigured ?? false,
+      authPasswordConfigured: source.authPasswordConfigured ?? false,
+      repeatValues: Object.fromEntries(
+        sourceParams
+          .filter((param) => param.repeatType === 'LIST' && Array.isArray(param.repeatValues))
+          .map((param) => [
+            getParamKey(param),
+            new Set(param.repeatValues.map((value) => value.paramValue)),
+          ]),
+      ),
+    }
+
+    // 6. 인증 방식 변경 감시가 끝난 뒤 채우기 상태를 해제한다.
+    await nextTick()
+  } catch (error) {
+    console.error('복사 원본 External API 조회 실패:', error)
+    toastStore.error('API 복사 실패', '복사할 API 정보를 조회하지 못했습니다.')
+  } finally {
+    isPrefilling.value = false
+  }
+}
 
 const offsetUnitOptions = {
   CURRENT_DATE: [
@@ -574,13 +750,13 @@ const validateForm = () => {
       return setFieldError(errors, 'authKey', 'API Key 이름을 입력해주세요.', authKeyInput.value)
     }
 
-    if (!externalApi.value.authValue.trim()) {
+    if (!externalApi.value.authValue.trim() && !canUseSourceAuthValue.value) {
       return setFieldError(errors, 'authValue', 'API Key 값을 입력해주세요.', authValueInput.value)
     }
   }
 
   if (externalApi.value.authType === 'BEARER') {
-    if (!externalApi.value.authValue.trim()) {
+    if (!externalApi.value.authValue.trim() && !canUseSourceAuthValue.value) {
       return setFieldError(
         errors,
         'authValue',
@@ -600,7 +776,7 @@ const validateForm = () => {
       )
     }
 
-    if (!externalApi.value.authPassword.trim()) {
+    if (!externalApi.value.authPassword.trim() && !canUseSourceAuthPassword.value) {
       return setFieldError(
         errors,
         'authPassword',
@@ -847,6 +1023,8 @@ const addExternalApi = async () => {
         enabled: config.enabled,
         analysisModelId: config.analysisModelId || null,
       })),
+
+      copySourceExternalApiId: copySource.value?.externalApiId ?? null,
     }
 
     // External API 등록 API를 호출한다.
@@ -873,7 +1051,12 @@ const addExternalApi = async () => {
 watch(
   () => externalApi.value.authType,
   () => {
-    // 1. 인증 방식이 변경되면 기존 인증 정보를 초기화한다.
+    // 1. 복사 원본으로 화면을 채우는 중이면 채운 값을 유지한다.
+    if (isPrefilling.value) {
+      return
+    }
+
+    // 2. 인증 방식이 변경되면 기존 인증 정보를 초기화한다.
     externalApi.value.authLocation = ''
     externalApi.value.authKey = ''
     externalApi.value.authValue = ''
@@ -883,12 +1066,31 @@ watch(
 )
 onMounted(() => {
   loadExternalApiLimits()
-  loadAutoConfigOptions()
+
+  // 적재 모델 호환 여부 확인에 필요하므로 복사 원본 조회보다 먼저 시작한다.
+  autoConfigOptionsLoading = loadAutoConfigOptions()
+
+  // 복사 버튼으로 들어온 경우 원본 설정으로 화면을 채운다.
+  if (route.query.copyFrom) {
+    loadCopySource(route.query.copyFrom)
+  }
 })
 </script>
 
 <template>
   <div class="space-y-4">
+    <!-- 복사 안내 -->
+    <div
+      v-if="copySource"
+      class="rounded-lg border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-800"
+    >
+      <p class="font-medium">'{{ copySource.apiName }}' API를 복사했습니다.</p>
+      <p class="mt-1">
+        이름과 반복 목록 값을 확인한 뒤 등록하세요. 복사본은 미사용 상태로 채워지며, 실행 이력과
+        Job은 복사되지 않습니다.
+      </p>
+    </div>
+
     <!-- 기본 정보 -->
     <section class="rounded-lg border border-gray-200 bg-white p-5">
       <div class="mb-5">
@@ -1116,6 +1318,10 @@ onMounted(() => {
             <p v-if="errors.authValue" class="mt-1 text-sm text-red-600">
               {{ errors.authValue }}
             </p>
+
+            <p v-if="canUseSourceAuthValue && !errors.authValue" class="mt-1 text-xs text-gray-500">
+              비워 두면 원본 API의 값을 사용합니다.
+            </p>
           </div>
         </template>
 
@@ -1136,6 +1342,10 @@ onMounted(() => {
 
             <p v-if="errors.authValue" class="mt-1 text-sm text-red-600">
               {{ errors.authValue }}
+            </p>
+
+            <p v-if="canUseSourceAuthValue && !errors.authValue" class="mt-1 text-xs text-gray-500">
+              비워 두면 원본 API의 값을 사용합니다.
             </p>
           </div>
         </template>
@@ -1176,6 +1386,13 @@ onMounted(() => {
 
             <p v-if="errors.authPassword" class="mt-1 text-sm text-red-600">
               {{ errors.authPassword }}
+            </p>
+
+            <p
+              v-if="canUseSourceAuthPassword && !errors.authPassword"
+              class="mt-1 text-xs text-gray-500"
+            >
+              비워 두면 원본 API의 비밀번호를 사용합니다.
             </p>
           </div>
         </template>
@@ -1635,6 +1852,18 @@ onMounted(() => {
                 <template v-if="maxTotalRequestCount !== null">
                   최대 {{ maxTotalRequestCount.toLocaleString() }}개까지 등록할 수 있습니다.
                 </template>
+              </p>
+
+              <p
+                v-if="getSourceOverlapCount(param) !== null"
+                class="mt-1 text-xs"
+                :class="getSourceOverlapCount(param) > 0 ? 'text-amber-700' : 'text-green-700'"
+              >
+                {{
+                  getSourceOverlapCount(param) > 0
+                    ? `원본과 겹치는 값 ${getSourceOverlapCount(param)}개. 같은 데이터가 중복 수집될 수 있습니다.`
+                    : '원본과 겹치는 값이 없습니다.'
+                }}
               </p>
             </div>
 
