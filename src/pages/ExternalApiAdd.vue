@@ -3,6 +3,8 @@ import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useToastStore } from '@/stores/toastStore'
 import { createExternalApi } from '@/api/externalApi'
+import { getTransformRuleList } from '@/api/transformRuleApi'
+import { getAnalysisModelList } from '@/api/analysisModelApi'
 import { useExternalApiLimits } from '@/utils/externalApiLimits'
 import { setFieldError } from '@/utils/formValidation'
 
@@ -126,6 +128,96 @@ const paging = ref({
 })
 
 const params = ref([])
+
+// 자동 가공 규칙 설정
+const transformRuleOptions = ref([])
+const analysisModelOptions = ref([])
+const autoConfigs = ref([])
+const autoConfigError = ref('')
+
+// 자동 가공 설정에 사용할 가공 규칙과 적재 모델 목록을 조회한다.
+const loadAutoConfigOptions = async () => {
+  try {
+    const [transformRuleResponse, analysisModelResponse] = await Promise.all([
+      getTransformRuleList(),
+      getAnalysisModelList(),
+    ])
+
+    transformRuleOptions.value = Array.isArray(transformRuleResponse.data)
+      ? transformRuleResponse.data
+      : []
+
+    analysisModelOptions.value = Array.isArray(analysisModelResponse.data)
+      ? analysisModelResponse.data
+      : []
+  } catch (error) {
+    console.error('자동 가공 설정 목록 조회 실패:', error)
+    autoConfigError.value = '가공 규칙과 적재 모델 목록을 조회하지 못했습니다.'
+  }
+}
+
+// 자동 가공 규칙 추가
+const addAutoConfig = () => {
+  // 1. 아직 선택하지 않은 가공 규칙을 확인한다.
+  const availableRule = transformRuleOptions.value.find(
+    (rule) =>
+      rule.enabled === 'Y' &&
+      !autoConfigs.value.some((config) => config.transformRuleId === rule.transformRuleId),
+  )
+
+  // 2. 추가 가능한 규칙이 없으면 안내한다.
+  if (!availableRule) {
+    alert('추가할 수 있는 사용 중인 가공 규칙이 없습니다.')
+    return
+  }
+
+  // 3. 선택 가능한 첫 번째 규칙을 추가한다.
+  autoConfigs.value.push({
+    transformRuleId: availableRule.transformRuleId,
+    enabled: 'Y',
+    analysisModelId: '',
+  })
+
+  autoConfigError.value = ''
+}
+
+// 가공 규칙을 바꾸면 이전 규칙 기준으로 고른 적재 모델을 초기화한다.
+const changeAutoConfigRule = (config) => {
+  config.analysisModelId = ''
+  autoConfigError.value = ''
+}
+
+// 자동 가공 규칙 연결 해제
+const removeAutoConfig = (index) => {
+  autoConfigs.value.splice(index, 1)
+}
+
+// 가공 규칙 선택 가능 여부
+const isAutoRuleDisabled = (transformRuleId, currentIndex) => {
+  // 다른 연결 항목에서 이미 선택했는지 확인한다.
+  return autoConfigs.value.some(
+    (config, index) => index !== currentIndex && config.transformRuleId === transformRuleId,
+  )
+}
+
+// 가공 규칙의 현재 버전과 적재 모델의 가공 버전이 일치하는지 확인한다.
+const isCompatibleAutoLoadModel = (ruleId, model) => {
+  const rule = transformRuleOptions.value.find((item) => item.transformRuleId === ruleId)
+  return (
+    rule &&
+    model.transformRuleId === rule.transformRuleId &&
+    model.transformRuleVersionNo === rule.currentVersion
+  )
+}
+
+// 추가할 수 있는 사용 중인 가공 규칙이 남아 있는지 확인한다.
+const canAddAutoConfig = computed(() =>
+  transformRuleOptions.value.some(
+    (rule) =>
+      rule.enabled === 'Y' &&
+      !autoConfigs.value.some((config) => config.transformRuleId === rule.transformRuleId),
+  ),
+)
 
 const offsetUnitOptions = {
   CURRENT_DATE: [
@@ -644,7 +736,15 @@ const validateForm = () => {
     }
   }
 
-  // 10. 전체 반복 조합 수를 검증한다.
+  // 10. 자동 가공 규칙 중복 여부를 검증한다.
+  const transformRuleIds = autoConfigs.value.map((config) => config.transformRuleId)
+
+  if (new Set(transformRuleIds).size !== transformRuleIds.length) {
+    autoConfigError.value = '동일한 가공 규칙을 중복으로 연결할 수 없습니다.'
+    return false
+  }
+
+  // 11. 전체 반복 조합 수를 검증한다.
   if (exceedsMaxTotalRequestCount(expectedCombinationCount.value)) {
     alert(`External API 반복 조합은 최대 ${maxTotalRequestCount.value}개까지 설정할 수 있습니다.`)
     return false
@@ -741,6 +841,12 @@ const addExternalApi = async () => {
         sortOrder: param.sortOrder,
         description: param.description || null,
       })),
+
+      autoConfigs: autoConfigs.value.map((config) => ({
+        transformRuleId: config.transformRuleId,
+        enabled: config.enabled,
+        analysisModelId: config.analysisModelId || null,
+      })),
     }
 
     // External API 등록 API를 호출한다.
@@ -749,7 +855,11 @@ const addExternalApi = async () => {
     toastStore.success('외부 API 등록 완료', '외부 API가 정상적으로 등록되었습니다.')
   } catch (error) {
     console.error('External API 등록 실패:', error)
-    toastStore.error('외부 API 등록 실패', '외부 API 등록에 실패했습니다.')
+
+    // 서버 검증 메시지가 있으면 함께 보여준다.
+    const serverMessage = typeof error.response?.data === 'string' ? error.response.data : ''
+
+    toastStore.error('외부 API 등록 실패', serverMessage || '외부 API 등록에 실패했습니다.')
     return
   } finally {
     // 7. 성공과 실패 모두 로딩 상태를 해제한다.
@@ -773,6 +883,7 @@ watch(
 )
 onMounted(() => {
   loadExternalApiLimits()
+  loadAutoConfigOptions()
 })
 </script>
 
@@ -1650,6 +1761,131 @@ onMounted(() => {
           @click="addParam"
         >
           파라미터 추가
+        </button>
+      </div>
+    </section>
+
+    <!-- 자동 가공 설정 -->
+    <section class="rounded-lg border border-gray-200 bg-white p-5">
+      <div class="mb-5">
+        <h3 class="text-base font-semibold text-gray-900">자동 가공 설정</h3>
+        <p class="mt-1 text-sm text-gray-500">
+          수집된 Raw Data에 적용할 가공 규칙과 가공 성공 후 연결할 적재 모델을 설정합니다. API와
+          함께 등록됩니다.
+        </p>
+      </div>
+
+      <!-- 조회 및 검증 오류 -->
+      <div
+        v-if="autoConfigError"
+        class="mb-4 rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700"
+      >
+        {{ autoConfigError }}
+      </div>
+
+      <!-- 연결된 규칙 없음 -->
+      <div
+        v-if="autoConfigs.length === 0"
+        class="rounded-md border border-dashed border-gray-300 bg-gray-50 px-4 py-8 text-center"
+      >
+        <p class="text-sm text-gray-500">연결된 자동 가공 규칙이 없습니다.</p>
+      </div>
+
+      <!-- 연결할 가공 규칙 -->
+      <div v-else class="space-y-3">
+        <div
+          v-for="(config, index) in autoConfigs"
+          :key="index"
+          class="rounded-lg border border-gray-200 bg-gray-50 p-4"
+        >
+          <div class="grid grid-cols-1 items-end gap-4 md:grid-cols-12">
+            <!-- 가공 규칙 선택 -->
+            <div class="min-w-0 md:col-span-4">
+              <label class="mb-1 block text-sm font-medium text-gray-700"> 가공 규칙 </label>
+
+              <select
+                v-model.number="config.transformRuleId"
+                class="w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm outline-none focus:border-gray-500"
+                @change="changeAutoConfigRule(config)"
+              >
+                <option
+                  v-for="rule in transformRuleOptions"
+                  :key="rule.transformRuleId"
+                  :value="rule.transformRuleId"
+                  :disabled="
+                    isAutoRuleDisabled(rule.transformRuleId, index) || rule.enabled !== 'Y'
+                  "
+                >
+                  {{ rule.ruleName }} (v{{ rule.currentVersion }})
+                  {{ rule.enabled === 'N' ? '- 사용 중지' : '' }}
+                </option>
+              </select>
+            </div>
+
+            <!-- 자동 가공 사용 여부 -->
+            <div class="min-w-0 md:col-span-2">
+              <label class="mb-1 block text-sm font-medium text-gray-700"> 자동 가공 </label>
+
+              <select
+                v-model="config.enabled"
+                class="w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm outline-none focus:border-gray-500"
+              >
+                <option value="Y">사용</option>
+                <option value="N">미사용</option>
+              </select>
+            </div>
+
+            <!-- 자동 적재 모델 선택 -->
+            <div class="min-w-0 md:col-span-5">
+              <label
+                :for="`auto-load-model-${index}`"
+                class="mb-1 block text-sm font-medium text-gray-700"
+              >
+                자동 적재 모델
+              </label>
+              <select
+                :id="`auto-load-model-${index}`"
+                v-model="config.analysisModelId"
+                class="w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm outline-none focus:border-gray-500"
+              >
+                <option value="">사용 안 함</option>
+                <template v-for="model in analysisModelOptions" :key="model.analysisModelId">
+                  <option
+                    v-if="
+                      model.enabled === 'Y' &&
+                      isCompatibleAutoLoadModel(config.transformRuleId, model)
+                    "
+                    :value="model.analysisModelId"
+                  >
+                    {{ model.modelName }} (v{{ model.currentVersion }})
+                  </option>
+                </template>
+              </select>
+            </div>
+
+            <!-- 연결 해제 -->
+            <div class="flex justify-end md:col-span-1">
+              <button
+                type="button"
+                class="rounded-md px-3 py-2 text-sm font-medium text-red-600 hover:bg-red-50"
+                @click="removeAutoConfig(index)"
+              >
+                삭제
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 가공 규칙 추가 -->
+      <div class="mt-4 flex justify-end">
+        <button
+          type="button"
+          :disabled="!canAddAutoConfig"
+          class="rounded-md border border-gray-300 bg-white px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50"
+          @click="addAutoConfig"
+        >
+          가공 규칙 추가
         </button>
       </div>
     </section>
