@@ -270,6 +270,21 @@ onMounted(() => {
               v-if="showAdminActions"
               type="button"
               :disabled="!canManageApi"
+              class="rounded-md border border-gray-300 bg-white px-3 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50"
+              @click="
+                router.push({
+                  path: '/externalApi/add',
+                  query: { copyFrom: externalApi.externalApiId },
+                })
+              "
+            >
+              복사
+            </button>
+
+            <button
+              v-if="showAdminActions"
+              type="button"
+              :disabled="!canManageApi"
               class="rounded-md px-3 py-1.5 text-sm font-medium text-red-600 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50"
               @click="deleteApi"
             >
