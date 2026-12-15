@@ -151,11 +151,13 @@ const invalidateTargetTable = () => {
 }
 
 /**
- * 목록에서 대상 테이블을 고르면 모델에 반영하고 바로 컬럼을 조회한다.
+ * 사용자가 목록에서 대상 테이블을 고르면 모델에 반영하고 바로 컬럼을 조회한다.
  * 선택을 비우면 기존 컬럼 조회 결과와 매핑을 초기화한다.
+ *
+ * 사용자 선택에만 반응하도록 select의 change 이벤트에서 호출한다.
  */
-watch(selectedTargetKey, (key) => {
-  const target = targetTables.value.find((table) => getTargetKey(table) === key)
+const changeTargetTable = () => {
+  const target = targetTables.value.find((table) => getTargetKey(table) === selectedTargetKey.value)
 
   model.value.targetSchema = target?.targetSchema || ''
   model.value.targetTable = target?.targetTable || ''
@@ -166,7 +168,7 @@ watch(selectedTargetKey, (key) => {
   }
 
   fetchTargetColumns()
-})
+}
 
 /**
  * 대상 테이블을 구분하는 값(스키마.테이블)을 만든다.
@@ -693,6 +695,7 @@ onMounted(() => {
             v-model="selectedTargetKey"
             :class="inputClass"
             :disabled="isLoadingTables || isLoadingColumns || isSaving"
+            @change="changeTargetTable"
           >
             <option value="">
               {{ isLoadingTables ? '테이블 목록 조회 중...' : '대상 테이블 선택' }}
