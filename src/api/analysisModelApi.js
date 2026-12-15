@@ -28,6 +28,11 @@ export const getAnalysisModelVersionDetail = (analysisModelId, analysisModelVers
   })
 }
 
+// 적재 대상으로 선택할 수 있는 업무 테이블 목록 조회
+export const getAnalysisTargetTables = () => {
+  return http.get('/analysis-model/target-tables')
+}
+
 // 대상 업무 테이블의 실제 컬럼 정보 조회
 export const getAnalysisTargetColumns = (targetSchema, targetTable) => {
   return http.get('/analysis-model/target-columns', {
