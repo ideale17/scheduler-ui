@@ -687,29 +687,37 @@ onMounted(() => {
           <span class="text-red-500">*</span>
         </label>
 
-        <select
-          v-model="selectedTargetKey"
-          :class="inputClass"
-          :disabled="isLoadingTables || isLoadingColumns || isSaving"
-        >
-          <option value="">
-            {{ isLoadingTables ? '테이블 목록 조회 중...' : '대상 테이블 선택' }}
-          </option>
-
-          <option
-            v-for="table in targetTables"
-            :key="getTargetKey(table)"
-            :value="getTargetKey(table)"
+        <!-- 조회 중 표시는 박스 안에 겹쳐 보여 주어 화면 높이가 바뀌지 않게 한다. -->
+        <div class="relative">
+          <select
+            v-model="selectedTargetKey"
+            :class="inputClass"
+            :disabled="isLoadingTables || isLoadingColumns || isSaving"
           >
-            {{ getTargetKey(table) }}
-          </option>
-        </select>
+            <option value="">
+              {{ isLoadingTables ? '테이블 목록 조회 중...' : '대상 테이블 선택' }}
+            </option>
+
+            <option
+              v-for="table in targetTables"
+              :key="getTargetKey(table)"
+              :value="getTargetKey(table)"
+            >
+              {{ getTargetKey(table) }}
+            </option>
+          </select>
+
+          <span
+            v-if="isLoadingColumns"
+            class="pointer-events-none absolute inset-y-0 right-9 flex items-center text-xs text-gray-500"
+          >
+            컬럼 조회 중...
+          </span>
+        </div>
 
         <p v-if="selectedTargetDescription" class="mt-1 text-xs text-gray-500">
           {{ selectedTargetDescription }}
         </p>
-
-        <p v-if="isLoadingColumns" class="mt-1 text-xs text-gray-500">컬럼 조회 중...</p>
       </div>
 
       <p v-if="!isLoadingTables && targetTables.length === 0" class="mt-3 text-sm text-amber-700">
@@ -742,14 +750,14 @@ onMounted(() => {
             :class="inputClass"
             :disabled="isLoadingRules || isSaving"
           >
-            <option value="">가공 규칙 선택</option>
+            <option value="">
+              {{ isLoadingRules ? '가공 규칙 목록 조회 중...' : '가공 규칙 선택' }}
+            </option>
 
             <option v-for="rule in rules" :key="rule.transformRuleId" :value="rule.transformRuleId">
               {{ rule.ruleName }}
             </option>
           </select>
-
-          <p v-if="isLoadingRules" class="mt-1 text-xs text-gray-500">가공 규칙 목록 조회 중...</p>
         </div>
 
         <div>
@@ -758,32 +766,37 @@ onMounted(() => {
             <span class="text-red-500">*</span>
           </label>
 
-          <select
-            v-model="selectedVersionId"
-            :class="inputClass"
-            :disabled="!selectedRuleId || isLoadingVersions || isSaving"
-          >
-            <option value="">버전 선택</option>
-
-            <option
-              v-for="version in versions"
-              :key="version.transformRuleVersionId"
-              :value="version.transformRuleVersionId"
+          <div class="relative">
+            <select
+              v-model="selectedVersionId"
+              :class="inputClass"
+              :disabled="!selectedRuleId || isLoadingVersions || isLoadingSources || isSaving"
             >
-              v{{ version.versionNo }} / {{ version.dataFormat }}
-            </option>
-          </select>
+              <option value="">
+                {{ isLoadingVersions ? '버전 목록 조회 중...' : '버전 선택' }}
+              </option>
 
-          <p v-if="isLoadingVersions" class="mt-1 text-xs text-gray-500">버전 목록 조회 중...</p>
+              <option
+                v-for="version in versions"
+                :key="version.transformRuleVersionId"
+                :value="version.transformRuleVersionId"
+              >
+                v{{ version.versionNo }} / {{ version.dataFormat }}
+              </option>
+            </select>
+
+            <span
+              v-if="isLoadingSources"
+              class="pointer-events-none absolute inset-y-0 right-9 flex items-center text-xs text-gray-500"
+            >
+              출력 필드 조회 중...
+            </span>
+          </div>
         </div>
       </div>
 
-      <p v-if="isLoadingSources" class="mt-3 text-xs text-gray-500">
-        가공 결과 출력 필드를 조회하고 있습니다.
-      </p>
-
       <p
-        v-else-if="selectedVersionId && sourceFields.length === 0"
+        v-if="!isLoadingSources && selectedVersionId && sourceFields.length === 0"
         class="mt-3 text-sm text-amber-700"
       >
         선택한 버전에서 매핑 가능한 출력 필드를 찾지 못했습니다.
