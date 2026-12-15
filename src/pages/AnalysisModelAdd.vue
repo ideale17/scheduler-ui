@@ -1,7 +1,11 @@
 <script setup>
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { createAnalysisModel, getAnalysisTargetColumns } from '@/api/analysisModelApi'
+import {
+  createAnalysisModel,
+  getAnalysisTargetColumns,
+  getAnalysisTargetTables,
+} from '@/api/analysisModelApi'
 import {
   getTransformRuleList,
   getTransformRuleVersionList,
@@ -20,7 +24,7 @@ const inputClass =
 const model = ref({
   modelName: '',
   description: '',
-  targetSchema: 'public',
+  targetSchema: '',
   targetTable: '',
   enabled: 'Y',
 })
@@ -34,10 +38,13 @@ const selectedRuleId = ref('')
 const selectedVersionId = ref('')
 
 // 3. 대상 업무 테이블 컬럼 및 매핑
+const targetTables = ref([])
+const selectedTargetKey = ref('')
 const targetColumns = ref([])
 const mappings = ref([])
 
 // 4. 화면 상태
+const isLoadingTables = ref(false)
 const isLoadingRules = ref(false)
 const isLoadingVersions = ref(false)
 const isLoadingSources = ref(false)
@@ -144,9 +151,60 @@ const invalidateTargetTable = () => {
 }
 
 /**
- * 스키마 또는 테이블이 변경되면 다시 조회해야 한다.
+ * 목록에서 대상 테이블을 고르면 모델에 반영하고 바로 컬럼을 조회한다.
+ * 선택을 비우면 기존 컬럼 조회 결과와 매핑을 초기화한다.
  */
-watch(() => [model.value.targetSchema, model.value.targetTable], invalidateTargetTable)
+watch(selectedTargetKey, (key) => {
+  const target = targetTables.value.find((table) => getTargetKey(table) === key)
+
+  model.value.targetSchema = target?.targetSchema || ''
+  model.value.targetTable = target?.targetTable || ''
+
+  if (!target) {
+    invalidateTargetTable()
+    return
+  }
+
+  fetchTargetColumns()
+})
+
+/**
+ * 대상 테이블을 구분하는 값(스키마.테이블)을 만든다.
+ */
+const getTargetKey = (table) => `${table.targetSchema}.${table.targetTable}`
+
+/**
+ * 선택한 대상 테이블의 설명을 표시한다.
+ */
+const selectedTargetDescription = computed(
+  () =>
+    targetTables.value.find((table) => getTargetKey(table) === selectedTargetKey.value)
+      ?.description || '',
+)
+
+/**
+ * 적재 대상으로 선택할 수 있는 테이블 목록을 조회한다.
+ *
+ * 서버의 적재 대상 규칙(허용 스키마 + 적재 관리 컬럼 보유)에 맞는 테이블만 내려온다.
+ */
+const fetchTargetTables = async () => {
+  isLoadingTables.value = true
+
+  try {
+    const response = await getAnalysisTargetTables()
+
+    targetTables.value = Array.isArray(response.data) ? response.data : []
+  } catch (error) {
+    console.error('적재 대상 테이블 목록 조회 실패:', error)
+
+    errorMessage.value =
+      typeof error.response?.data === 'string'
+        ? error.response.data
+        : '적재 대상 테이블 목록을 불러오지 못했습니다.'
+  } finally {
+    isLoadingTables.value = false
+  }
+}
 
 /**
  * 가공 규칙 또는 출력 필드가 변경되면 기존 매핑을 초기화한다.
@@ -170,7 +228,7 @@ const fetchTargetColumns = async () => {
   const targetTable = normalize(model.value.targetTable).toLowerCase()
 
   if (!targetSchema || !targetTable) {
-    errorMessage.value = '스키마와 대상 테이블을 입력해주세요.'
+    errorMessage.value = '적재 대상 테이블을 선택해주세요.'
     return
   }
 
@@ -558,7 +616,10 @@ const saveModel = async () => {
 }
 
 // 화면 최초 진입 시 가공 규칙 목록을 조회한다.
-onMounted(fetchTransformRules)
+onMounted(() => {
+  fetchTargetTables()
+  fetchTransformRules()
+})
 </script>
 
 <template>
@@ -616,46 +677,48 @@ onMounted(fetchTransformRules)
         <h3 class="text-base font-semibold text-gray-900">적재 대상 테이블</h3>
 
         <p class="mt-1 text-sm text-gray-500">
-          스키마와 테이블명을 입력하고 실제 DB 컬럼을 조회합니다.
+          데이터를 저장할 업무 테이블을 선택하면 실제 DB 컬럼을 조회합니다.
         </p>
       </div>
 
-      <div class="flex flex-wrap items-end gap-3">
-        <div class="min-w-40 flex-1">
-          <label class="mb-1 block text-sm font-medium text-gray-700">
-            스키마
-            <span class="text-red-500">*</span>
-          </label>
+      <div class="max-w-xl">
+        <label class="mb-1 block text-sm font-medium text-gray-700">
+          대상 테이블
+          <span class="text-red-500">*</span>
+        </label>
 
-          <input v-model="model.targetSchema" :class="inputClass" placeholder="public" />
-        </div>
-
-        <div class="min-w-64 flex-[2]">
-          <label class="mb-1 block text-sm font-medium text-gray-700">
-            테이블명
-            <span class="text-red-500">*</span>
-          </label>
-
-          <input
-            v-model="model.targetTable"
-            :class="inputClass"
-            placeholder="조회할 테이블명을 입력해주세요."
-            @keyup.enter="fetchTargetColumns"
-          />
-        </div>
-
-        <button
-          type="button"
-          class="rounded-md bg-gray-800 px-4 py-2 text-sm font-medium text-white hover:bg-gray-700 disabled:opacity-50"
-          :disabled="isLoadingColumns || isSaving"
-          @click="fetchTargetColumns"
+        <select
+          v-model="selectedTargetKey"
+          :class="inputClass"
+          :disabled="isLoadingTables || isLoadingColumns || isSaving"
         >
-          {{ isLoadingColumns ? '조회 중...' : '컬럼 조회' }}
-        </button>
+          <option value="">
+            {{ isLoadingTables ? '테이블 목록 조회 중...' : '대상 테이블 선택' }}
+          </option>
+
+          <option
+            v-for="table in targetTables"
+            :key="getTargetKey(table)"
+            :value="getTargetKey(table)"
+          >
+            {{ getTargetKey(table) }}
+          </option>
+        </select>
+
+        <p v-if="selectedTargetDescription" class="mt-1 text-xs text-gray-500">
+          {{ selectedTargetDescription }}
+        </p>
+
+        <p v-if="isLoadingColumns" class="mt-1 text-xs text-gray-500">컬럼 조회 중...</p>
       </div>
 
+      <p v-if="!isLoadingTables && targetTables.length === 0" class="mt-3 text-sm text-amber-700">
+        적재 가능한 테이블이 없습니다. 테이블에 analysis_load_source_id, source_item_no 컬럼을
+        추가해주세요.
+      </p>
+
       <p class="mt-3 text-xs text-gray-500">
-        실제 조회 가능한 테이블은 백엔드의 허용 대상 정책을 따릅니다.
+        analysis_load_source_id, source_item_no 컬럼이 있는 테이블만 적재 대상으로 표시됩니다.
       </p>
     </section>
 
@@ -747,7 +810,7 @@ onMounted(fetchTransformRules)
         v-if="!tableLoaded"
         class="rounded-md border border-gray-200 bg-gray-50 p-5 text-sm text-gray-500"
       >
-        대상 스키마와 테이블명을 입력하고 컬럼 조회를 실행해주세요.
+        적재 대상 테이블을 선택해주세요.
       </div>
 
       <div v-else class="overflow-x-auto rounded-md border border-gray-200">
