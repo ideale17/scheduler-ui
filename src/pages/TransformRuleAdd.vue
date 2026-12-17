@@ -6,6 +6,7 @@ import {
   previewTransformRule as requestTransformPreview,
 } from '@/api/transformRuleApi'
 import { parseXmlTree } from '@/utils/xmlUtils'
+import { findAutoMappingCandidates } from '@/utils/transformAutoMapping'
 
 const router = useRouter()
 
@@ -31,10 +32,20 @@ const fields = ref([])
 const previewResult = ref(null)
 const previewError = ref('')
 const isPreviewed = ref(false)
+const autoMappingMessage = ref('')
+const autoMappingError = ref('')
+const hasRepeatPathError = ref(false)
 let previewRequestId = 0
 
 const inputClass =
   'w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm outline-none focus:border-gray-500'
+
+// 자동 매핑 시 반복 경로가 비어 있으면 입력칸을 강조한다.
+const repeatPathInputClass = computed(() =>
+  hasRepeatPathError.value
+    ? inputClass.replace('border-gray-300', 'border-red-500').replace('bg-white', 'bg-red-50')
+    : inputClass,
+)
 
 const transformTypeOptions = [
   { value: 'DIRECT', label: 'DIRECT - 단일 필드 추출' },
@@ -102,6 +113,106 @@ const addField = () => {
 // 추출 필드 삭제
 const removeField = (index) => {
   fields.value.splice(index, 1)
+}
+
+/**
+ * 원본 경로로 출력 필드명을 만든다.
+ * 경로의 마지막 이름을 쓰고, 이미 있는 이름과 겹치면 경로 전체를 밑줄로 이어 구분한다.
+ *
+ * @param {string} path 원본 경로 (예: loc.lat)
+ * @param {Set<string>} targetNames 이미 사용 중인 출력 필드명
+ * @returns {string} 겹치지 않는 출력 필드명
+ */
+const createTargetName = (path, targetNames) => {
+  const lastName = path.split('.').pop()
+
+  if (!targetNames.has(lastName)) {
+    return lastName
+  }
+
+  const fullName = path.replaceAll('.', '_')
+  let targetName = fullName
+  let suffix = 2
+
+  while (targetNames.has(targetName)) {
+    targetName = `${fullName}_${suffix}`
+    suffix++
+  }
+
+  return targetName
+}
+
+/**
+ * 샘플 데이터의 반복 대상 하위 경로를 DIRECT 추출 필드로 추가한다.
+ * 반복 경로는 사용자가 직접 입력해야 하며, 이미 입력된 필드는 덮어쓰지 않고 같은 원본 경로는 건너뛴다.
+ * 결과는 autoMappingMessage, autoMappingError에 설정한다.
+ */
+const autoMapFields = () => {
+  autoMappingMessage.value = ''
+  autoMappingError.value = ''
+  hasRepeatPathError.value = false
+
+  // 1. 반복 경로는 사용자가 직접 입력해야 한다.
+  const repeatPath = version.value.repeatPath.trim()
+
+  if (!repeatPath) {
+    hasRepeatPathError.value = true
+    autoMappingError.value = '자동 매핑을 하려면 반복 경로를 먼저 입력해주세요.'
+    return
+  }
+
+  // 2. 샘플 데이터 문법을 검사한다.
+  if (!validateSample()) {
+    autoMappingError.value = '샘플 데이터 형식을 확인해주세요.'
+    return
+  }
+
+  // 3. 반복 대상 하위의 원본 경로 후보를 찾는다.
+  const { error, candidates } = findAutoMappingCandidates({
+    dataFormat: version.value.dataFormat,
+    sample: parsedSample.value.value,
+    repeatPath,
+  })
+
+  if (error) {
+    autoMappingError.value = error
+    return
+  }
+
+  // 4. 기존 필드에 없는 원본 경로만 추가한다.
+  const existingPaths = new Set(
+    fields.value.flatMap((field) => field.sourcePaths.map((path) => path.trim())),
+  )
+  const targetNames = new Set(fields.value.map((field) => field.targetName.trim()))
+  let addedCount = 0
+  let skippedCount = 0
+
+  for (const candidate of candidates) {
+    if (existingPaths.has(candidate.path)) {
+      skippedCount++
+      continue
+    }
+
+    const targetName = createTargetName(candidate.path, targetNames)
+    targetNames.add(targetName)
+
+    fields.value.push({
+      sourcePaths: [candidate.path],
+      transformType: 'DIRECT',
+      separator: '',
+      targetName,
+      dataType: candidate.dataType,
+      valueFormat: '',
+      requiredYn: 'N',
+    })
+
+    addedCount++
+  }
+
+  autoMappingMessage.value =
+    `자동 매핑 완료: 필드 ${addedCount}개를 추가했습니다.` +
+    (skippedCount > 0 ? ` 이미 있는 원본 경로 ${skippedCount}개는 건너뛰었습니다.` : '') +
+    (addedCount > 0 ? ' 필요 없는 필드는 삭제하고, 타입과 필수 여부를 확인해주세요.' : '')
 }
 
 // 가공 방식에 따라 원본 경로 개수와 출력 데이터 타입을 설정한다.
@@ -484,8 +595,13 @@ watch(
         :placeholder="
           version.dataFormat === 'JSON' ? '예: features' : '예: response.body.items.item'
         "
-        :class="inputClass"
+        :class="repeatPathInputClass"
+        @input="hasRepeatPathError = false"
       />
+
+      <p v-if="hasRepeatPathError" class="mt-2 text-xs text-red-600">
+        자동 매핑을 하려면 반복 경로를 먼저 입력해주세요.
+      </p>
 
       <p class="mt-2 text-xs text-gray-500">
         반복 경로는 선택 사항입니다. 지정하지 않으면 최상위 객체 또는 배열을 가공합니다. XML에서는
@@ -503,13 +619,37 @@ watch(
           </p>
         </div>
 
-        <button
-          type="button"
-          class="rounded-md border border-gray-300 bg-white px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
-          @click="addField"
-        >
-          + 필드 추가
-        </button>
+        <div class="flex gap-2">
+          <button
+            type="button"
+            class="rounded-md border border-blue-600 bg-blue-50 px-3 py-2 text-sm font-medium text-blue-700 hover:bg-blue-100"
+            @click="autoMapFields"
+          >
+            자동 매핑
+          </button>
+
+          <button
+            type="button"
+            class="rounded-md border border-gray-300 bg-white px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
+            @click="addField"
+          >
+            + 필드 추가
+          </button>
+        </div>
+      </div>
+
+      <div
+        v-if="autoMappingError"
+        class="mb-3 rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+      >
+        {{ autoMappingError }}
+      </div>
+
+      <div
+        v-else-if="autoMappingMessage"
+        class="mb-3 rounded-md border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-700"
+      >
+        {{ autoMappingMessage }}
       </div>
 
       <div
