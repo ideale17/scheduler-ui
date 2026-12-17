@@ -115,7 +115,14 @@ const removeField = (index) => {
   fields.value.splice(index, 1)
 }
 
-// 출력 필드명이 겹치면 원본 경로 전체를 밑줄로 이어 구분한다.
+/**
+ * 원본 경로로 출력 필드명을 만든다.
+ * 경로의 마지막 이름을 쓰고, 이미 있는 이름과 겹치면 경로 전체를 밑줄로 이어 구분한다.
+ *
+ * @param {string} path 원본 경로 (예: loc.lat)
+ * @param {Set<string>} targetNames 이미 사용 중인 출력 필드명
+ * @returns {string} 겹치지 않는 출력 필드명
+ */
 const createTargetName = (path, targetNames) => {
   const lastName = path.split('.').pop()
 
@@ -135,8 +142,11 @@ const createTargetName = (path, targetNames) => {
   return targetName
 }
 
-// 샘플 데이터의 반복 대상 하위 경로를 DIRECT 추출 필드로 추가한다.
-// 이미 입력된 필드는 덮어쓰지 않고, 같은 원본 경로는 건너뛴다.
+/**
+ * 샘플 데이터의 반복 대상 하위 경로를 DIRECT 추출 필드로 추가한다.
+ * 반복 경로는 사용자가 직접 입력해야 하며, 이미 입력된 필드는 덮어쓰지 않고 같은 원본 경로는 건너뛴다.
+ * 결과는 autoMappingMessage, autoMappingError에 설정한다.
+ */
 const autoMapFields = () => {
   autoMappingMessage.value = ''
   autoMappingError.value = ''
