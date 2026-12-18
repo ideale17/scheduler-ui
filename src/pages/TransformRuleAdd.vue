@@ -167,10 +167,16 @@ const autoMapFields = () => {
     return
   }
 
-  // 3. 반복 대상 하위의 원본 경로 후보를 찾는다.
+  // 3. 반복 대상 하위의 원본 경로 후보를 찾는다. XML은 문법 검사를 통과했으므로 DOM으로 다시 파싱해서 넘긴다.
+  const dataFormat = version.value.dataFormat
+  const sample =
+    dataFormat === 'JSON'
+      ? parsedSample.value.value
+      : new DOMParser().parseFromString(sampleData.value, 'application/xml').documentElement
+
   const { error, candidates } = findAutoMappingCandidates({
-    dataFormat: version.value.dataFormat,
-    sample: parsedSample.value.value,
+    dataFormat,
+    sample,
     repeatPath,
   })
 
