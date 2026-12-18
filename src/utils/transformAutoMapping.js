@@ -2,7 +2,7 @@
 // 경로 규칙은 백엔드 가공 엔진(TransformEngineService)과 같은 점(.) 구분 경로를 사용한다.
 //
 // 처리 순서 (findAutoMappingCandidates)
-//   1. 반복 경로로 반복 대상을 찾는다. XML은 일반 객체로 바꿔서 JSON과 같은 형태로 맞춘다.
+//   1. 반복 경로로 반복 대상을 찾는다. XML은 DOM 요소를 일반 객체로 바꿔서 JSON과 같은 형태로 맞춘다.
 //   2. 반복 대상 안의 값을 점 경로로 펼친다.
 //   3. 같은 경로를 하나로 합치고, 샘플 값으로 데이터 타입을 추정한다.
 //
@@ -55,25 +55,17 @@ const findJsonTargets = (root, repeatPath) => {
 }
 
 /**
- * XML 노드의 자식 중 요소(태그)만 조회한다. 텍스트, 속성, namespace 노드는 제외한다.
- *
- * @param {object} node parseXmlTree 결과의 노드
- * @returns {object[]} 자식 element 노드 목록
- */
-const getElementChildren = (node) => node.children.filter((child) => child.type === 'element')
-
-/**
  * XML 샘플에서 반복 경로에 해당하는 요소를 찾는다.
- * 백엔드와 같이 경로의 첫 이름은 루트 요소 이름이어야 한다.
+ * 백엔드와 같이 경로의 첫 이름은 루트 요소 이름이어야 하고, 태그 이름(nodeName, 접두어 포함)으로 비교한다.
  *
- * @param {object} root parseXmlTree 결과의 루트 노드
+ * @param {Element} root DOMParser로 파싱한 XML의 루트 요소
  * @param {string} repeatPath 반복 경로 (예: response.body.items.item)
- * @returns {object[]} 반복 대상 element 노드 목록, 없으면 빈 배열
+ * @returns {Element[]} 반복 대상 요소 목록, 없으면 빈 배열
  */
 const findXmlTargets = (root, repeatPath) => {
   const [rootName, ...names] = repeatPath.split('.')
 
-  if (!rootName || root.label !== rootName) {
+  if (!rootName || root.nodeName !== rootName) {
     return []
   }
 
@@ -84,8 +76,8 @@ const findXmlTargets = (root, repeatPath) => {
       return []
     }
 
-    current = current.flatMap((node) =>
-      getElementChildren(node).filter((child) => child.label === name),
+    current = current.flatMap((element) =>
+      Array.from(element.children).filter((child) => child.nodeName === name),
     )
   }
 
@@ -95,36 +87,34 @@ const findXmlTargets = (root, repeatPath) => {
 /**
  * XML 요소를 JSON과 같은 일반 객체로 바꾼다.
  * 하위 요소가 없으면 텍스트 값(문자열)이 되고, 같은 이름의 요소가 여러 개면 배열이 된다.
+ * 속성은 백엔드가 추출하지 않으므로 넣지 않는다.
  *
- * @param {object} node parseXmlTree 결과의 element 노드
+ * @param {Element} element DOMParser로 파싱한 XML 요소
  * @returns {string|object} 텍스트 값 또는 하위 요소를 담은 객체
  */
-const xmlNodeToValue = (node) => {
-  const elements = getElementChildren(node)
-
-  if (elements.length === 0) {
-    return node.children
-      .filter((child) => child.type === 'text')
-      .map((child) => child.value)
-      .join('')
+const xmlNodeToValue = (element) => {
+  if (element.children.length === 0) {
+    // 백엔드의 getTextContent().trim()과 같은 값이다.
+    return element.textContent.trim()
   }
 
   // 태그 이름이 __proto__ 같은 예약 이름이어도 안전하도록 프로토타입이 없는 객체를 쓴다.
   const result = Object.create(null)
 
-  for (const element of elements) {
-    const value = xmlNodeToValue(element)
+  for (const child of element.children) {
+    const name = child.nodeName
+    const value = xmlNodeToValue(child)
 
-    if (!Object.hasOwn(result, element.label)) {
-      result[element.label] = value
+    if (!Object.hasOwn(result, name)) {
+      result[name] = value
       continue
     }
 
-    if (!Array.isArray(result[element.label])) {
-      result[element.label] = [result[element.label]]
+    if (!Array.isArray(result[name])) {
+      result[name] = [result[name]]
     }
 
-    result[element.label].push(value)
+    result[name].push(value)
   }
 
   return result
@@ -186,7 +176,7 @@ const guessDataType = (value) => {
  *
  * @param {object} params
  * @param {'JSON'|'XML'} params.dataFormat 데이터 형식
- * @param {*} params.sample 파싱된 샘플 (JSON 값 또는 parseXmlTree 루트)
+ * @param {*} params.sample 파싱된 샘플 (JSON 값 또는 DOMParser로 파싱한 XML 루트 요소)
  * @param {string} params.repeatPath 반복 경로
  * @returns {{ error: string, candidates: Array<{ path: string, dataType: string }> }}
  */
