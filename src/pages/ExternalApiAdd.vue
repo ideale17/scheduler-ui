@@ -1820,7 +1820,7 @@ onMounted(() => {
             </div>
 
             <!-- 삭제 -->
-            <div class="flex items-start justify-end xl:justify-start xl:pt-6">
+            <div class="flex items-start justify-end xl:pt-6">
               <button
                 type="button"
                 class="rounded-md px-3 py-1.5 text-sm font-medium text-red-600 hover:bg-red-50"
