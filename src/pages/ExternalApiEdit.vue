@@ -2013,7 +2013,7 @@ onMounted(() => {
                   class="w-full rounded-md border border-gray-300 bg-white px-2 py-2 text-sm outline-none focus:border-gray-500"
                   @change="changeOffsetUnit(param)"
                 >
-                  <option value="">이동 없음</option>
+                  <option value="">없음</option>
 
                   <option
                     v-for="unit in getOffsetUnitOptions(param.valueType)"
