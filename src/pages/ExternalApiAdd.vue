@@ -1626,8 +1626,8 @@ onMounted(() => {
           :key="index"
           class="rounded-lg border border-gray-200 bg-gray-50 p-4"
         >
-          <div class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-6">
-            <div>
+          <div class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-12">
+            <div class="xl:col-span-2">
               <label class="mb-1 block text-sm font-medium text-gray-700"> 위치 </label>
 
               <select
@@ -1640,7 +1640,7 @@ onMounted(() => {
               </select>
             </div>
 
-            <div>
+            <div class="xl:col-span-2">
               <label class="mb-1 block text-sm font-medium text-gray-700">
                 이름
                 <span class="text-red-500">*</span>
@@ -1659,7 +1659,7 @@ onMounted(() => {
               </p>
             </div>
 
-            <div>
+            <div class="xl:col-span-2">
               <label class="mb-1 block text-sm font-medium text-gray-700"> 값 유형 </label>
 
               <select
@@ -1674,7 +1674,7 @@ onMounted(() => {
               </select>
             </div>
 
-            <div>
+            <div class="xl:col-span-2">
               <label class="mb-1 block text-sm font-medium text-gray-700"> 필수 여부 </label>
 
               <select
@@ -1687,7 +1687,7 @@ onMounted(() => {
             </div>
 
             <!-- 반복 방식 -->
-            <div>
+            <div class="xl:col-span-2">
               <label class="mb-1 block text-sm font-medium text-gray-700"> 반복 방식 </label>
 
               <select
@@ -1705,7 +1705,7 @@ onMounted(() => {
               </select>
             </div>
 
-            <div>
+            <div class="xl:col-span-2">
               <label class="mb-1 block text-sm font-medium text-gray-700"> 정렬 순서 </label>
 
               <input
@@ -1716,7 +1716,7 @@ onMounted(() => {
               />
             </div>
 
-            <div :class="{ 'xl:col-span-2': param.valueType === 'STATIC' }">
+            <div :class="param.valueType === 'STATIC' ? 'xl:col-span-4' : 'xl:col-span-2'">
               <label class="mb-1 block text-sm font-medium text-gray-700">
                 값
                 <span
@@ -1745,7 +1745,7 @@ onMounted(() => {
               </p>
             </div>
 
-            <div>
+            <div class="xl:col-span-2">
               <label class="mb-1 block text-sm font-medium text-gray-700">
                 포맷
                 <span v-if="param.valueType !== 'STATIC'" class="text-red-500">*</span>
@@ -1767,12 +1767,12 @@ onMounted(() => {
             </div>
 
             <!-- 날짜·시간 이동 단위 -->
-            <div v-if="param.valueType !== 'STATIC'">
+            <div v-if="param.valueType !== 'STATIC'" class="xl:col-span-1">
               <label class="mb-1 block text-sm font-medium text-gray-700"> 이동 단위 </label>
 
               <select
                 v-model="param.offsetUnit"
-                class="w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm outline-none focus:border-gray-500"
+                class="w-full rounded-md border border-gray-300 bg-white px-2 py-2 text-sm outline-none focus:border-gray-500"
                 @change="changeOffsetUnit(param)"
               >
                 <option value="">이동 없음</option>
@@ -1788,7 +1788,7 @@ onMounted(() => {
             </div>
 
             <!-- 날짜·시간 이동 값 -->
-            <div v-if="param.valueType !== 'STATIC'">
+            <div v-if="param.valueType !== 'STATIC'" class="xl:col-span-1">
               <label class="mb-1 block text-sm font-medium text-gray-700"> 이동 값 </label>
 
               <input
@@ -1806,10 +1806,10 @@ onMounted(() => {
                 {{ errors.params[index].offsetValue }}
               </p>
 
-              <p class="mt-1 text-xs text-gray-500">음수: 과거 / 양수: 미래 / 0: 현재</p>
+              <p class="mt-1 whitespace-nowrap text-xs text-gray-500">음수:과거 / 양수:미래</p>
             </div>
 
-            <div :class="{ 'xl:col-span-2': param.valueType === 'STATIC' }">
+            <div class="xl:col-span-4">
               <label class="mb-1 block text-sm font-medium text-gray-700"> 설명 </label>
 
               <input
@@ -1820,7 +1820,7 @@ onMounted(() => {
             </div>
 
             <!-- 삭제 -->
-            <div class="flex items-start justify-end xl:pt-6">
+            <div class="flex items-start justify-end xl:col-span-2 xl:pt-6">
               <button
                 type="button"
                 class="rounded-md px-3 py-1.5 text-sm font-medium text-red-600 hover:bg-red-50"
