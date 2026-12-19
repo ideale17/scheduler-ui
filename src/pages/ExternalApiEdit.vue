@@ -1864,7 +1864,7 @@ onMounted(() => {
             :key="index"
             class="rounded-lg border border-gray-200 bg-gray-50 p-4"
           >
-            <div class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
+            <div class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-6">
               <div>
                 <label class="mb-1 block text-sm font-medium text-gray-700"> 위치 </label>
 
@@ -1944,6 +1944,17 @@ onMounted(() => {
               </div>
 
               <div>
+                <label class="mb-1 block text-sm font-medium text-gray-700"> 정렬 순서 </label>
+
+                <input
+                  v-model.number="param.sortOrder"
+                  type="number"
+                  min="0"
+                  class="w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm outline-none focus:border-gray-500"
+                />
+              </div>
+
+              <div :class="{ 'xl:col-span-2': param.valueType === 'STATIC' }">
                 <label class="mb-1 block text-sm font-medium text-gray-700">
                   값
                   <span
@@ -2036,18 +2047,7 @@ onMounted(() => {
                 <p class="mt-1 text-xs text-gray-500">음수: 과거 / 양수: 미래 / 0: 현재</p>
               </div>
 
-              <div>
-                <label class="mb-1 block text-sm font-medium text-gray-700"> 정렬 순서 </label>
-
-                <input
-                  v-model.number="param.sortOrder"
-                  type="number"
-                  min="0"
-                  class="w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm outline-none focus:border-gray-500"
-                />
-              </div>
-
-              <div>
+              <div :class="{ 'xl:col-span-2': param.valueType === 'STATIC' }">
                 <label class="mb-1 block text-sm font-medium text-gray-700"> 설명 </label>
 
                 <input
@@ -2056,16 +2056,17 @@ onMounted(() => {
                   class="w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm outline-none focus:border-gray-500"
                 />
               </div>
-            </div>
 
-            <div class="mt-3 flex justify-end">
-              <button
-                type="button"
-                class="rounded-md px-3 py-1.5 text-sm font-medium text-red-600 hover:bg-red-50"
-                @click="removeParam(index)"
-              >
-                삭제
-              </button>
+              <!-- 삭제 -->
+              <div class="flex items-start justify-end xl:justify-start xl:pt-6">
+                <button
+                  type="button"
+                  class="rounded-md px-3 py-1.5 text-sm font-medium text-red-600 hover:bg-red-50"
+                  @click="removeParam(index)"
+                >
+                  삭제
+                </button>
+              </div>
             </div>
 
             <!-- 목록 반복 -->
