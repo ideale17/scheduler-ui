@@ -1912,6 +1912,18 @@ onMounted(() => {
                 </select>
               </div>
 
+              <div>
+                <label class="mb-1 block text-sm font-medium text-gray-700"> 필수 여부 </label>
+
+                <select
+                  v-model="param.requiredYn"
+                  class="w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm outline-none focus:border-gray-500"
+                >
+                  <option value="N">선택</option>
+                  <option value="Y">필수</option>
+                </select>
+              </div>
+
               <!-- 반복 방식 -->
               <div>
                 <label class="mb-1 block text-sm font-medium text-gray-700"> 반복 방식 </label>
@@ -1928,18 +1940,6 @@ onMounted(() => {
                   >
                     {{ option.label }}
                   </option>
-                </select>
-              </div>
-
-              <div>
-                <label class="mb-1 block text-sm font-medium text-gray-700"> 필수 여부 </label>
-
-                <select
-                  v-model="param.requiredYn"
-                  class="w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm outline-none focus:border-gray-500"
-                >
-                  <option value="N">선택</option>
-                  <option value="Y">필수</option>
                 </select>
               </div>
 
