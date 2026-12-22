@@ -2,6 +2,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useToastStore } from '@/stores/toastStore'
+import LoadStrategySection from '@/components/LoadStrategySection.vue'
 import {
   getAnalysisModelDetail,
   getAnalysisTargetColumns,
@@ -32,7 +33,12 @@ const model = ref({
   targetSchema: '',
   targetTable: '',
   enabled: 'Y',
+  loadStrategy: 'APPEND',
+  scopeParams: [],
 })
+
+// 적재 방식 변경 경고를 판단하기 위한 저장된 값
+const savedLoad = ref({ loadStrategy: 'APPEND', scopeParams: [] })
 
 const currentVersion = ref(null)
 
@@ -91,6 +97,22 @@ const canSave = computed(
 )
 
 const detailPath = () => `/analysis-model/${analysisModelId.value}`
+
+// 범위 키는 이름순으로 만들어지므로 순서만 바뀐 것은 변경으로 보지 않는다.
+const loadWarning = computed(() => {
+  const saved = savedLoad.value
+  const { loadStrategy, scopeParams } = model.value
+
+  if (loadStrategy === 'APPEND') {
+    return saved.loadStrategy === 'REPLACE_SCOPE' ? '다시 수집하면 중복 적재됩니다.' : ''
+  }
+
+  const unchanged =
+    saved.loadStrategy === loadStrategy &&
+    [...saved.scopeParams].sort().join() === [...scopeParams].sort().join()
+
+  return unchanged ? '' : '변경 전에 적재된 데이터는 교체되지 않아 중복이 남을 수 있습니다.'
+})
 
 /**
  * DB 컬럼 정보를 기반으로 매핑 행을 생성한다.
@@ -229,6 +251,13 @@ const loadAnalysisModel = async () => {
       targetSchema: data.model.targetSchema,
       targetTable: data.model.targetTable,
       enabled: data.model.enabled,
+      loadStrategy: data.model.loadStrategy ?? 'APPEND',
+      scopeParams: [...(data.model.scopeParams ?? [])],
+    }
+
+    savedLoad.value = {
+      loadStrategy: model.value.loadStrategy,
+      scopeParams: [...model.value.scopeParams],
     }
 
     currentVersion.value = data.model.currentVersion
@@ -410,6 +439,12 @@ const validateForm = () => {
     return false
   }
 
+  // 적재 방식과 범위 파라미터 확인
+  if (model.value.loadStrategy === 'REPLACE_SCOPE' && !model.value.scopeParams.length) {
+    errorMessage.value = '범위 파라미터를 하나 이상 선택해주세요.'
+    return false
+  }
+
   // 2. 가공 규칙 버전 선택 확인
   if (!selectedVersionId.value || !sourceFields.value.length) {
     errorMessage.value = '가공 규칙 버전을 선택해주세요.'
@@ -516,6 +551,9 @@ const saveModel = async () => {
         targetSchema: model.value.targetSchema,
         targetTable: model.value.targetTable,
         currentVersion: currentVersion.value,
+        // 생략하면 백엔드가 APPEND로 저장하므로 항상 전송한다.
+        loadStrategy: model.value.loadStrategy,
+        scopeParams: model.value.loadStrategy === 'REPLACE_SCOPE' ? model.value.scopeParams : [],
       },
 
       version: {
@@ -636,6 +674,14 @@ onMounted(loadAnalysisModel)
           대상 스키마와 테이블은 수정할 수 없습니다. 변경하려면 새 모델을 등록해주세요.
         </p>
       </section>
+
+      <!-- 적재 방식 -->
+      <LoadStrategySection
+        v-model:load-strategy="model.loadStrategy"
+        v-model:scope-params="model.scopeParams"
+        :disabled="isSaving"
+        :warning="loadWarning"
+      />
 
       <!-- 3. 가공 규칙 연결 -->
       <section class="rounded-lg border border-gray-200 bg-white p-5">

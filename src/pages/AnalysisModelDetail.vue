@@ -347,6 +347,22 @@ onMounted(() => {
           </div>
 
           <div>
+            <div class="text-xs font-medium text-gray-500">적재 방식</div>
+
+            <div class="mt-1 text-sm text-gray-700">
+              {{ detail.model.loadStrategy === 'REPLACE_SCOPE' ? '범위 교체' : '누적 적재' }}
+            </div>
+          </div>
+
+          <div>
+            <div class="text-xs font-medium text-gray-500">범위 파라미터</div>
+
+            <div class="mt-1 break-all font-mono text-sm text-gray-700">
+              {{ detail.model.scopeParams?.join(', ') || '-' }}
+            </div>
+          </div>
+
+          <div>
             <div class="text-xs font-medium text-gray-500">등록 일시</div>
 
             <div class="mt-1 text-sm text-gray-700">
