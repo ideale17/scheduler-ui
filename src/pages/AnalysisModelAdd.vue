@@ -32,8 +32,6 @@ const model = ref({
   scopeParams: [],
 })
 
-const loadStrategySection = ref(null)
-
 // 2. Transform 규칙 및 출력 필드
 const rules = ref([])
 const versions = ref([])
@@ -468,13 +466,8 @@ const validateForm = () => {
   }
 
   // 적재 방식과 범위 파라미터를 검증한다.
-  if (!loadStrategySection.value.commit()) {
-    errorMessage.value = '범위 파라미터 입력값을 확인해주세요.'
-    return false
-  }
-
   if (model.value.loadStrategy === 'REPLACE_SCOPE' && model.value.scopeParams.length === 0) {
-    errorMessage.value = '범위 파라미터를 하나 이상 입력해주세요.'
+    errorMessage.value = '범위 파라미터를 하나 이상 선택해주세요.'
     return false
   }
 
@@ -753,7 +746,6 @@ onMounted(() => {
 
     <!-- 적재 방식 -->
     <LoadStrategySection
-      ref="loadStrategySection"
       v-model:load-strategy="model.loadStrategy"
       v-model:scope-params="model.scopeParams"
       :disabled="isSaving"

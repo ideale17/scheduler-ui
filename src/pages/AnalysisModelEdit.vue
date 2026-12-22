@@ -37,8 +37,6 @@ const model = ref({
   scopeParams: [],
 })
 
-const loadStrategySection = ref(null)
-
 // 적재 방식 변경 경고를 판단하기 위한 저장된 값
 const savedLoad = ref({ loadStrategy: 'APPEND', scopeParams: [] })
 
@@ -442,13 +440,8 @@ const validateForm = () => {
   }
 
   // 적재 방식과 범위 파라미터 확인
-  if (!loadStrategySection.value.commit()) {
-    errorMessage.value = '범위 파라미터 입력값을 확인해주세요.'
-    return false
-  }
-
   if (model.value.loadStrategy === 'REPLACE_SCOPE' && !model.value.scopeParams.length) {
-    errorMessage.value = '범위 파라미터를 하나 이상 입력해주세요.'
+    errorMessage.value = '범위 파라미터를 하나 이상 선택해주세요.'
     return false
   }
 
@@ -684,7 +677,6 @@ onMounted(loadAnalysisModel)
 
       <!-- 적재 방식 -->
       <LoadStrategySection
-        ref="loadStrategySection"
         v-model:load-strategy="model.loadStrategy"
         v-model:scope-params="model.scopeParams"
         :disabled="isSaving"
