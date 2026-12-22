@@ -248,6 +248,8 @@ onMounted(() => {
               대상 업무 테이블
             </th>
 
+            <th class="px-4 py-3 text-center text-xs font-semibold text-gray-500">적재 방식</th>
+
             <th class="px-4 py-3 text-center text-xs font-semibold text-gray-500">현재 버전</th>
 
             <th class="px-4 py-3 text-center text-xs font-semibold text-gray-500">사용 여부</th>
@@ -275,6 +277,20 @@ onMounted(() => {
             <td class="px-4 py-3 text-center text-gray-700">
               <span class="break-all" :title="getTargetTableLabel(model)">
                 {{ getTargetTableLabel(model) }}
+              </span>
+            </td>
+
+            <!-- 적재 방식 -->
+            <td class="whitespace-nowrap px-4 py-3 text-center">
+              <span
+                class="inline-flex rounded-full px-2.5 py-1 text-xs font-medium"
+                :class="
+                  model.loadStrategy === 'REPLACE_SCOPE'
+                    ? 'bg-blue-100 text-blue-700'
+                    : 'bg-gray-100 text-gray-700'
+                "
+              >
+                {{ model.loadStrategy === 'REPLACE_SCOPE' ? '범위 교체' : '누적 적재' }}
               </span>
             </td>
 
