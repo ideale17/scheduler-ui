@@ -12,6 +12,7 @@ import {
   getTransformRuleVersionDetail,
 } from '@/api/transformRuleApi'
 import { useToastStore } from '@/stores/toastStore'
+import LoadStrategySection from '@/components/LoadStrategySection.vue'
 
 const router = useRouter()
 
@@ -27,7 +28,11 @@ const model = ref({
   targetSchema: '',
   targetTable: '',
   enabled: 'Y',
+  loadStrategy: 'APPEND',
+  scopeParams: [],
 })
+
+const loadStrategySection = ref(null)
 
 // 2. Transform 규칙 및 출력 필드
 const rules = ref([])
@@ -462,6 +467,17 @@ const validateForm = () => {
     return false
   }
 
+  // 적재 방식과 범위 파라미터를 검증한다.
+  if (!loadStrategySection.value.commit()) {
+    errorMessage.value = '범위 파라미터 입력값을 확인해주세요.'
+    return false
+  }
+
+  if (model.value.loadStrategy === 'REPLACE_SCOPE' && model.value.scopeParams.length === 0) {
+    errorMessage.value = '범위 파라미터를 하나 이상 입력해주세요.'
+    return false
+  }
+
   // 2. 업무 테이블 조회 여부를 확인한다.
   if (!tableLoaded.value || targetColumns.value.length === 0) {
     errorMessage.value = '업무 테이블 컬럼을 먼저 조회해주세요.'
@@ -543,6 +559,8 @@ const createRequestData = () => ({
     targetSchema: normalize(model.value.targetSchema).toLowerCase(),
     targetTable: normalize(model.value.targetTable).toLowerCase(),
     enabled: model.value.enabled,
+    loadStrategy: model.value.loadStrategy,
+    scopeParams: model.value.loadStrategy === 'REPLACE_SCOPE' ? model.value.scopeParams : [],
   },
 
   version: {
@@ -732,6 +750,14 @@ onMounted(() => {
         analysis_load_source_id, source_item_no 컬럼이 있는 테이블만 적재 대상으로 표시됩니다.
       </p>
     </section>
+
+    <!-- 적재 방식 -->
+    <LoadStrategySection
+      ref="loadStrategySection"
+      v-model:load-strategy="model.loadStrategy"
+      v-model:scope-params="model.scopeParams"
+      :disabled="isSaving"
+    />
 
     <!-- 3. 가공 규칙 연결 -->
     <section class="rounded-lg border border-gray-200 bg-white p-5">
