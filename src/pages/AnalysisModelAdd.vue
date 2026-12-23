@@ -317,6 +317,9 @@ watch(selectedRuleId, async (ruleId) => {
   versions.value = []
   sourceFields.value = []
 
+  // 규칙마다 연결된 API가 다르므로 범위 파라미터를 다시 고르게 한다.
+  model.value.scopeParams = []
+
   isLoadingVersions.value = false
   isLoadingSources.value = false
 
@@ -744,13 +747,6 @@ onMounted(() => {
       </p>
     </section>
 
-    <!-- 적재 방식 -->
-    <LoadStrategySection
-      v-model:load-strategy="model.loadStrategy"
-      v-model:scope-params="model.scopeParams"
-      :disabled="isSaving"
-    />
-
     <!-- 3. 가공 규칙 연결 -->
     <section class="rounded-lg border border-gray-200 bg-white p-5">
       <div class="mb-5">
@@ -823,6 +819,14 @@ onMounted(() => {
         선택한 버전에서 매핑 가능한 출력 필드를 찾지 못했습니다.
       </p>
     </section>
+
+    <!-- 적재 방식 -->
+    <LoadStrategySection
+      v-model:load-strategy="model.loadStrategy"
+      v-model:scope-params="model.scopeParams"
+      :transform-rule-id="selectedRuleId"
+      :disabled="isSaving"
+    />
 
     <!-- 4. 업무 컬럼 매핑 -->
     <section class="rounded-lg border border-gray-200 bg-white p-5">
