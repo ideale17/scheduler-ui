@@ -312,6 +312,9 @@ const changeRule = async () => {
   versions.value = []
   sourceFields.value = []
 
+  // 규칙마다 연결된 API가 다르므로 범위 파라미터를 다시 고르게 한다.
+  model.value.scopeParams = []
+
   isLoadingVersions.value = false
   isLoadingSources.value = false
   errorMessage.value = ''
@@ -675,14 +678,6 @@ onMounted(loadAnalysisModel)
         </p>
       </section>
 
-      <!-- 적재 방식 -->
-      <LoadStrategySection
-        v-model:load-strategy="model.loadStrategy"
-        v-model:scope-params="model.scopeParams"
-        :disabled="isSaving"
-        :warning="loadWarning"
-      />
-
       <!-- 3. 가공 규칙 연결 -->
       <section class="rounded-lg border border-gray-200 bg-white p-5">
         <h3 class="mb-4 text-base font-semibold text-gray-900">가공 규칙 연결</h3>
@@ -735,6 +730,15 @@ onMounted(loadAnalysisModel)
           </div>
         </div>
       </section>
+
+      <!-- 적재 방식 -->
+      <LoadStrategySection
+        v-model:load-strategy="model.loadStrategy"
+        v-model:scope-params="model.scopeParams"
+        :transform-rule-id="selectedRuleId"
+        :disabled="isSaving"
+        :warning="loadWarning"
+      />
 
       <!-- 4. 업무 컬럼 매핑 -->
       <section class="rounded-lg border border-gray-200 bg-white p-5">
