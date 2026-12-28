@@ -514,20 +514,43 @@ onMounted(loadTransformRule)
           <p class="text-sm text-gray-500">등록된 추출 필드가 없습니다.</p>
         </div>
 
-        <div v-else class="space-y-3">
+        <div
+          v-else
+          class="space-y-3 xl:space-y-0 xl:divide-y xl:divide-gray-200 xl:rounded-md xl:border xl:border-gray-200"
+        >
+          <!-- 표 제목 (넓은 화면에서만 표시) -->
+          <div
+            class="hidden gap-3 rounded-t-md bg-gray-50 px-3 py-2 text-sm font-medium text-gray-700 xl:grid xl:grid-cols-12"
+          >
+            <span class="col-span-2">가공 방식 <span class="text-red-500">*</span></span>
+            <span class="col-span-2">출력 필드명 <span class="text-red-500">*</span></span>
+            <span class="col-span-4">원본 경로 <span class="text-red-500">*</span></span>
+            <span class="col-span-2">데이터 타입</span>
+            <span>필수 여부</span>
+          </div>
+
+          <!-- 넓은 화면은 필드당 한 줄, 좁은 화면은 카드로 표시 -->
           <div
             v-for="(field, index) in fields"
             :key="index"
-            class="rounded-lg border border-gray-200 bg-gray-50 p-4"
+            class="rounded-md border border-gray-200 bg-gray-50 p-4 xl:rounded-none xl:border-x-0 xl:border-b-0 xl:bg-white xl:px-3 xl:py-2"
           >
-            <div class="mb-3">
+            <div class="mb-3 flex items-center justify-between xl:hidden">
               <h4 class="text-sm font-semibold text-gray-800">필드 {{ index + 1 }}</h4>
+
+              <button
+                type="button"
+                class="text-sm font-medium text-red-600 hover:text-red-700"
+                @click="removeField(index)"
+              >
+                삭제
+              </button>
             </div>
 
-            <div class="grid grid-cols-1 gap-3 md:grid-cols-2">
+            <div class="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-12">
               <!-- 가공 방식 -->
-              <div>
-                <label class="mb-1 block text-sm font-medium text-gray-700">
+              <div class="xl:col-span-2">
+                <label class="mb-1 block text-sm font-medium text-gray-700 xl:hidden">
                   가공 방식 <span class="text-red-500">*</span>
                 </label>
 
@@ -547,31 +570,41 @@ onMounted(loadTransformRule)
               </div>
 
               <!-- 출력 필드명 -->
-              <div>
-                <label class="mb-1 block text-sm font-medium text-gray-700">
+              <div class="xl:col-span-2">
+                <label class="mb-1 block text-sm font-medium text-gray-700 xl:hidden">
                   출력 필드명 <span class="text-red-500">*</span>
                 </label>
 
-                <input v-model="field.targetName" type="text" maxlength="100" :class="inputClass" />
+                <input
+                  v-model="field.targetName"
+                  type="text"
+                  maxlength="100"
+                  placeholder="예: contractDate"
+                  :class="inputClass"
+                />
               </div>
 
-              <!-- 원본 경로 -->
-              <div class="md:col-span-2">
-                <label class="mb-1 block text-sm font-medium text-gray-700">
+              <!-- 원본 경로 목록 -->
+              <div class="md:col-span-2 xl:col-span-4">
+                <label class="mb-1 block text-sm font-medium text-gray-700 xl:hidden">
                   원본 경로 <span class="text-red-500">*</span>
                 </label>
 
-                <div class="space-y-2">
+                <div
+                  class="flex flex-col gap-2 xl:flex-row"
+                  :class="{ 'xl:flex-wrap': field.transformType === 'CONCAT' }"
+                >
                   <div
                     v-for="(sourcePath, pathIndex) in field.sourcePaths"
                     :key="pathIndex"
-                    class="flex items-center gap-2"
+                    class="flex items-center gap-1 xl:flex-1"
+                    :class="field.transformType === 'CONCAT' ? 'xl:min-w-[130px]' : 'xl:min-w-0'"
                   >
                     <span
                       v-if="field.transformType === 'DATE_COMBINE'"
-                      class="w-10 shrink-0 text-sm text-gray-600"
+                      class="shrink-0 text-xs text-gray-500"
                     >
-                      {{ ['연도', '월', '일'][pathIndex] }}
+                      {{ ['연', '월', '일'][pathIndex] }}
                     </span>
 
                     <input
@@ -590,51 +623,34 @@ onMounted(loadTransformRule)
                     <button
                       v-if="field.transformType === 'CONCAT' && field.sourcePaths.length > 2"
                       type="button"
-                      class="shrink-0 text-sm font-medium text-red-600 hover:text-red-700"
+                      title="원본 경로 삭제"
+                      aria-label="원본 경로 삭제"
+                      class="shrink-0 px-1 text-sm font-medium text-red-600 hover:text-red-700"
                       @click="removeSourcePath(field, pathIndex)"
                     >
-                      삭제
+                      ×
                     </button>
                   </div>
                 </div>
 
-                <button
-                  v-if="field.transformType === 'CONCAT'"
-                  type="button"
-                  class="mt-2 text-sm font-medium text-gray-700 hover:text-gray-900"
-                  @click="addSourcePath(field)"
+                <p
+                  v-if="field.transformType === 'DATE_COMBINE'"
+                  class="mt-2 text-xs text-gray-500 xl:hidden"
                 >
-                  + 원본 경로 추가
-                </button>
-
-                <p v-if="field.transformType === 'DATE_COMBINE'" class="mt-2 text-xs text-gray-500">
-                  연도, 월, 일 경로 순서로 입력합니다. 결과는 YYYY-MM-DD 형식입니다.
+                  연도, 월, 일 순서로 입력합니다. 결과는 YYYY-MM-DD 형식입니다.
                 </p>
               </div>
 
-              <!-- 구분자 -->
-              <div v-if="field.transformType === 'CONCAT'" class="md:col-span-2">
-                <label class="mb-1 block text-sm font-medium text-gray-700"> 결합 구분자 </label>
-
-                <input
-                  v-model="field.separator"
-                  type="text"
-                  maxlength="20"
-                  placeholder="예: 공백 또는 -"
-                  :class="inputClass"
-                />
-
-                <p class="mt-1 text-xs text-gray-500">빈 값이면 구분자 없이 결합합니다.</p>
-              </div>
-
               <!-- 데이터 타입 -->
-              <div>
-                <label class="mb-1 block text-sm font-medium text-gray-700"> 데이터 타입 </label>
+              <div class="xl:col-span-2">
+                <label class="mb-1 block text-sm font-medium text-gray-700 xl:hidden"
+                  >데이터 타입</label
+                >
 
                 <select
                   v-model="field.dataType"
                   :disabled="field.transformType !== 'DIRECT'"
-                  :class="inputClass"
+                  :class="[inputClass, 'disabled:bg-gray-100 disabled:text-gray-500']"
                 >
                   <option value="STRING">STRING</option>
                   <option value="INTEGER">INTEGER</option>
@@ -646,7 +662,9 @@ onMounted(loadTransformRule)
 
               <!-- 필수 여부 -->
               <div>
-                <label class="mb-1 block text-sm font-medium text-gray-700"> 필수 여부 </label>
+                <label class="mb-1 block text-sm font-medium text-gray-700 xl:hidden"
+                  >필수 여부</label
+                >
 
                 <select v-model="field.requiredYn" :class="inputClass">
                   <option value="N">선택</option>
@@ -654,30 +672,66 @@ onMounted(loadTransformRule)
                 </select>
               </div>
 
-              <!-- 날짜 입력 형식 -->
-              <div
-                v-if="field.transformType === 'DIRECT' && field.dataType === 'DATETIME'"
-                class="md:col-span-2"
-              >
-                <label class="mb-1 block text-sm font-medium text-gray-700"> 원본 날짜 형식 </label>
-
-                <select v-model="field.valueFormat" :class="inputClass">
-                  <option value="">날짜 형식을 선택하세요</option>
-                  <option value="ISO_DATETIME">ISO 8601 날짜·시간 (시간대 포함)</option>
-                  <option value="EPOCH_MILLIS">Unix 타임스탬프 (밀리초)</option>
-                </select>
+              <!-- 필드 삭제 (좁은 화면은 카드 제목 옆에 표시) -->
+              <div class="hidden h-[38px] items-center justify-end xl:flex">
+                <button
+                  type="button"
+                  class="text-sm font-medium text-red-600 hover:text-red-700"
+                  @click="removeField(index)"
+                >
+                  삭제
+                </button>
               </div>
             </div>
 
-            <!-- 개별 필드 삭제 -->
-            <div class="mt-3 flex justify-end">
+            <!-- CONCAT 추가 설정 -->
+            <div
+              v-if="field.transformType === 'CONCAT'"
+              class="mt-2 flex flex-wrap items-center gap-2 text-sm text-gray-600 xl:pl-[calc(33.333%+4px)]"
+            >
+              <span>결합 구분자</span>
+
+              <input
+                v-model="field.separator"
+                type="text"
+                maxlength="20"
+                placeholder="예: -"
+                :class="[inputClass, '!w-24']"
+              />
+
+              <span class="text-xs text-gray-500">빈 값이면 구분자 없이 결합</span>
+
               <button
                 type="button"
-                class="rounded-md px-3 py-1.5 text-sm font-medium text-red-600 hover:bg-red-50"
-                @click="removeField(index)"
+                class="font-medium text-gray-700 hover:text-gray-900"
+                @click="addSourcePath(field)"
               >
-                삭제
+                + 원본 경로 추가
               </button>
+            </div>
+
+            <!-- DATETIME 추가 설정 -->
+            <div
+              v-if="field.transformType === 'DIRECT' && field.dataType === 'DATETIME'"
+              class="mt-2 flex flex-wrap items-center gap-2 text-sm text-gray-600 xl:pl-[calc(33.333%+4px)]"
+            >
+              <span>원본 날짜 형식</span>
+
+              <select v-model="field.valueFormat" :class="[inputClass, '!w-72']">
+                <option value="">날짜 형식을 선택하세요</option>
+                <option value="ISO_DATETIME">ISO 8601 날짜·시간 (시간대 포함)</option>
+                <option value="EPOCH_MILLIS">Unix 타임스탬프 (밀리초)</option>
+              </select>
+
+              <span v-if="field.valueFormat" class="break-all font-mono text-xs text-gray-500">
+                예:
+                {{
+                  field.valueFormat === 'ISO_DATETIME'
+                    ? '2026-10-24T12:30:00+09:00'
+                    : '1792812600000'
+                }}
+                → 2026-10-24T03:30:00Z
+              </span>
             </div>
           </div>
         </div>
