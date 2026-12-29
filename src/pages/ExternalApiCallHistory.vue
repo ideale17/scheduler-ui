@@ -5,6 +5,7 @@ import {
   getExternalApiCallHistory,
   getExternalApiCallHistoryDetail,
   getExternalApiCallAttemptDetail,
+  getExternalApiExecutionStatuses,
   getExternalApiResumePoint,
 } from '@/api/externalApiCallHistoryApi'
 import { getExternalApiList, restartExternalApi, resumeExternalApi } from '@/api/externalApi'
@@ -20,7 +21,7 @@ const toastStore = useToastStore()
 const restartingExecutionId = ref(null)
 const resumingExecutionId = ref(null)
 
-// 처음부터 재실행 또는 이어서 실행이 진행 중이면 두 버튼을 모두 막는다.
+// 처음부터 재실행 또는 이어서 실행을 요청 중이면 두 버튼을 모두 막는다.
 const isReprocessing = computed(
   () => restartingExecutionId.value !== null || resumingExecutionId.value !== null,
 )
@@ -42,6 +43,11 @@ const externalApiList = ref([])
 let listRequestId = 0
 let detailRequestId = 0
 let resumePointRequestId = 0
+
+// 실행 중인 이력의 진행 상태를 다시 조회하는 간격(ms)
+const STATUS_POLL_INTERVAL = 5000
+
+let statusPollTimer = null
 
 // 호출 시도 상세 모달 상태
 const isAttemptModalOpen = ref(false)
@@ -210,6 +216,7 @@ const updateRouteQuery = async (query) => {
 // External API 호출 이력 조회
 const fetchCallHistoryList = async () => {
   const currentRequestId = ++listRequestId
+  clearTimeout(statusPollTimer)
 
   // URL에 확정된 조건만 조회에 사용한다.
   const params = {
@@ -235,6 +242,7 @@ const fetchCallHistoryList = async () => {
     historyList.value = Array.isArray(response.data.content) ? response.data.content : []
 
     totalCount.value = Number(response.data.totalCount || 0)
+    scheduleStatusPoll()
   } catch (error) {
     if (currentRequestId !== listRequestId) {
       return
@@ -250,6 +258,65 @@ const fetchCallHistoryList = async () => {
       isLoading.value = false
     }
   }
+}
+
+// 목록에 실행 중인 이력이 있을 때만 다음 진행 상태 조회를 예약한다.
+const scheduleStatusPoll = () => {
+  clearTimeout(statusPollTimer)
+
+  if (historyList.value.some((history) => history.status === 'RUNNING')) {
+    statusPollTimer = setTimeout(pollExecutionStatuses, STATUS_POLL_INTERVAL)
+  }
+}
+
+// 실행 중인 이력의 요청 수를 갱신하고, 끝난 실행이 있으면 목록을 다시 조회한다.
+const pollExecutionStatuses = async () => {
+  const currentRequestId = listRequestId
+  const runningHistories = historyList.value.filter((history) => history.status === 'RUNNING')
+
+  try {
+    const response = await getExternalApiExecutionStatuses(
+      runningHistories.map((history) => history.executionId),
+    )
+
+    // 조회하는 동안 목록이 바뀌었거나 화면을 떠났으면 반영하지 않는다.
+    if (currentRequestId !== listRequestId) {
+      return
+    }
+
+    const statuses = new Map(response.data.map((item) => [item.executionId, item]))
+    const finishedIds = []
+
+    runningHistories.forEach((history) => {
+      const current = statuses.get(history.executionId)
+
+      if (current?.status === 'RUNNING') {
+        history.requestCount = current.requestCount
+        history.combinationNo = current.combinationNo
+      } else {
+        finishedIds.push(history.executionId)
+      }
+    })
+
+    if (finishedIds.length > 0) {
+      await fetchCallHistoryList()
+
+      // 끝난 실행의 상세를 보고 있으면 호출 시도 이력과 이어서 실행 위치도 갱신한다.
+      if (finishedIds.includes(selectedHistoryId.value)) {
+        await fetchHistoryDetail(selectedHistoryId.value)
+      }
+
+      return
+    }
+  } catch (error) {
+    if (currentRequestId !== listRequestId) {
+      return
+    }
+
+    console.error('External API 실행 진행 상태 조회 실패:', error)
+  }
+
+  scheduleStatusPoll()
 }
 
 // 서버가 보낸 오류 메시지가 있으면 사용하고, 없으면 기본 메시지를 사용한다.
@@ -286,11 +353,11 @@ const restartHistory = async (history) => {
 
   try {
     await restartExternalApi(history.executionId)
-    toastStore.success('API 재실행 완료', `${apiName} 재실행이 완료되었습니다.`)
+    toastStore.success('API 재실행 시작', `${apiName} 재실행을 시작했습니다.`)
   } catch (error) {
     toastStore.error(
       'API 재실행 실패',
-      getResponseMessage(error, 'API 재실행 중 오류가 발생했습니다.'),
+      getResponseMessage(error, 'API 재실행을 시작하지 못했습니다.'),
     )
   } finally {
     await fetchCallHistoryList()
@@ -325,11 +392,11 @@ const resumeHistory = async (history) => {
 
   try {
     await resumeExternalApi(history.executionId)
-    toastStore.success('API 이어서 실행 완료', `${apiName} 이어서 실행이 완료되었습니다.`)
+    toastStore.success('API 이어서 실행 시작', `${apiName} 이어서 실행을 시작했습니다.`)
   } catch (error) {
     toastStore.error(
       'API 이어서 실행 실패',
-      getResponseMessage(error, 'API 이어서 실행 중 오류가 발생했습니다.'),
+      getResponseMessage(error, 'API 이어서 실행을 시작하지 못했습니다.'),
     )
   } finally {
     await fetchCallHistoryList()
@@ -456,7 +523,8 @@ const toggleHistoryDetail = async (executionId) => {
 const formatRunMillis = (runMillis) => {
   const millis = Number(runMillis)
 
-  if (!Number.isFinite(millis)) {
+  // 실행 중이면 전체 시간이 아직 없다.
+  if (runMillis == null || !Number.isFinite(millis)) {
     return '-'
   }
 
@@ -573,49 +641,55 @@ watch(
   { immediate: true },
 )
 
-watch(
-  () => route.query.selectedExecutionId,
-  async (selectedExecutionId) => {
-    const currentRequestId = ++detailRequestId
+// 선택한 실행의 호출 시도 이력과 이어서 실행할 위치를 조회한다.
+const fetchHistoryDetail = async (executionId) => {
+  const currentRequestId = ++detailRequestId
 
-    selectedHistoryId.value =
-      typeof selectedExecutionId === 'string' && selectedExecutionId ? selectedExecutionId : null
+  detailList.value = []
+  fetchResumePoint(executionId)
 
-    detailList.value = []
-    fetchResumePoint(selectedHistoryId.value)
+  if (!executionId) {
+    detailLoading.value = false
+    return
+  }
 
-    if (!selectedHistoryId.value) {
-      detailLoading.value = false
+  detailLoading.value = true
+
+  try {
+    const response = await getExternalApiCallHistoryDetail(executionId)
+
+    if (currentRequestId !== detailRequestId) {
       return
     }
 
-    detailLoading.value = true
-
-    try {
-      const response = await getExternalApiCallHistoryDetail(selectedHistoryId.value)
-
-      if (currentRequestId !== detailRequestId) {
-        return
-      }
-
-      detailList.value = Array.isArray(response.data) ? response.data : []
-    } catch (error) {
-      if (currentRequestId !== detailRequestId) {
-        return
-      }
-
-      console.error('External API 호출 상세 이력 조회 실패:', error)
-      detailList.value = []
-    } finally {
-      if (currentRequestId === detailRequestId) {
-        detailLoading.value = false
-      }
+    detailList.value = Array.isArray(response.data) ? response.data : []
+  } catch (error) {
+    if (currentRequestId !== detailRequestId) {
+      return
     }
+
+    console.error('External API 호출 상세 이력 조회 실패:', error)
+    detailList.value = []
+  } finally {
+    if (currentRequestId === detailRequestId) {
+      detailLoading.value = false
+    }
+  }
+}
+
+watch(
+  () => route.query.selectedExecutionId,
+  (selectedExecutionId) => {
+    selectedHistoryId.value =
+      typeof selectedExecutionId === 'string' && selectedExecutionId ? selectedExecutionId : null
+
+    fetchHistoryDetail(selectedHistoryId.value)
   },
   { immediate: true },
 )
 
 onUnmounted(() => {
+  clearTimeout(statusPollTimer)
   listRequestId++
   detailRequestId++
   resumePointRequestId++
@@ -656,7 +730,7 @@ onUnmounted(() => {
             <option value="">전체</option>
             <option value="SUCCESS">성공</option>
             <option value="FAILED">실패</option>
-            <option value="STARTED">실행 중</option>
+            <option value="RUNNING">실행 중</option>
           </select>
         </div>
 
@@ -803,6 +877,13 @@ onUnmounted(() => {
                 </span>
 
                 <span
+                  v-else-if="history.status === 'RUNNING'"
+                  class="inline-flex whitespace-nowrap rounded-full bg-blue-100 px-2.5 py-1 text-xs font-medium text-blue-700"
+                >
+                  실행 중
+                </span>
+
+                <span
                   v-else
                   class="inline-flex rounded-full bg-gray-100 px-2.5 py-1 text-xs font-medium text-gray-700"
                 >
@@ -810,7 +891,17 @@ onUnmounted(() => {
                 </span>
               </td>
 
-              <td class="px-4 py-3 text-center text-gray-600">{{ history.requestCount }}회</td>
+              <td class="px-4 py-3 text-center text-gray-600">
+                {{ history.requestCount }}회
+
+                <!-- 실행 중이면 현재 처리 중인 파라미터 조합을 함께 표시한다. -->
+                <div
+                  v-if="history.status === 'RUNNING' && history.combinationNo"
+                  class="whitespace-nowrap text-xs text-gray-400"
+                >
+                  #{{ history.combinationNo }} 조합
+                </div>
+              </td>
 
               <td class="px-4 py-3 text-center text-gray-600">{{ history.retryCount }}회</td>
 
@@ -875,7 +966,7 @@ onUnmounted(() => {
                     >
                       {{
                         restartingExecutionId === history.executionId
-                          ? '재실행 중…'
+                          ? '요청 중…'
                           : '처음부터 재실행'
                       }}
                     </button>
@@ -889,7 +980,7 @@ onUnmounted(() => {
                     >
                       {{
                         resumingExecutionId === history.executionId
-                          ? '이어서 실행 중…'
+                          ? '요청 중…'
                           : `이어서 실행 (${resumePoint.remainingCombinationCount}개 조합)`
                       }}
                     </button>

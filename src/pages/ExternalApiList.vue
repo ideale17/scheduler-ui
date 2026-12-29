@@ -2,10 +2,12 @@
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/authStore'
+import { useToastStore } from '@/stores/toastStore'
 import { executeExternalApi, getExternalApiList } from '@/api/externalApi'
 
 const router = useRouter()
 const authStore = useAuthStore()
+const toastStore = useToastStore()
 const showAdminActions = computed(() => authStore.isAdmin || authStore.isGuest)
 
 const externalApiList = ref([])
@@ -94,10 +96,18 @@ const executeApi = async (externalApi) => {
   try {
     await executeExternalApi(externalApi.externalApiId)
 
-    alert('External API 호출 성공')
+    toastStore.success(
+      '외부 API 실행 시작',
+      `${externalApi.apiName} API 실행을 시작했습니다. 진행 상태는 호출 이력에서 확인할 수 있습니다.`,
+    )
   } catch (error) {
-    console.error('External API 호출 실패:', error)
-    alert('External API 호출 실패')
+    console.error('External API 실행 요청 실패:', error)
+    toastStore.error(
+      '외부 API 실행 실패',
+      typeof error.response?.data === 'string' && error.response.data
+        ? error.response.data
+        : `${externalApi.apiName} API 실행을 시작하지 못했습니다.`,
+    )
   }
 }
 
