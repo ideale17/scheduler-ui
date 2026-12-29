@@ -124,16 +124,29 @@ const executeApi = async () => {
   processingAction.value = 'execute'
 
   try {
-    // External API 즉시 실행 API를 호출한다.
+    // External API 즉시 실행을 시작한다. 수집은 서버의 백그라운드에서 진행된다.
     await executeExternalApi(externalApi.value.externalApiId)
 
     toastStore.success(
-      '외부 API 실행 완료',
-      `${externalApi.value.apiName} API 호출 처리가 완료되었습니다.`,
+      '외부 API 실행 시작',
+      `${externalApi.value.apiName} API 실행을 시작했습니다.`,
     )
+
+    // 실행 이력 화면으로 이동하여 진행 상태를 보여준다.
+    router.push({
+      path: '/externalApi/history',
+      query: {
+        externalApiId: externalApi.value.externalApiId,
+      },
+    })
   } catch (error) {
-    console.error('External API 호출 실패:', error)
-    toastStore.error('외부 API 실행 실패', `${externalApi.value.apiName} API 실행에 실패했습니다.`)
+    console.error('External API 실행 요청 실패:', error)
+    toastStore.error(
+      '외부 API 실행 실패',
+      typeof error.response?.data === 'string' && error.response.data
+        ? error.response.data
+        : `${externalApi.value.apiName} API 실행을 시작하지 못했습니다.`,
+    )
   } finally {
     // 즉시 실행 요청 상태를 해제한다.
     processingAction.value = null
@@ -252,7 +265,7 @@ onMounted(() => {
                   aria-hidden="true"
                 ></span>
 
-                {{ processingAction === 'execute' ? '실행 중...' : '즉시 실행' }}
+                {{ processingAction === 'execute' ? '요청 중...' : '즉시 실행' }}
               </span>
             </button>
 
