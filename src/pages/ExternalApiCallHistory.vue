@@ -1052,10 +1052,24 @@ onUnmounted(() => {
                   <div
                     v-else-if="detailList.length > 0"
                     ref="detailScrollRef"
-                    class="max-h-[480px] overflow-auto rounded-md border border-gray-200"
+                    class="max-h-[480px] overflow-auto [contain:inline-size] [scrollbar-gutter:stable] rounded-md border border-gray-200"
                   >
-                    <table class="w-full text-sm">
-                      <thead class="sticky top-0 z-10 border-b border-gray-200 bg-gray-50">
+                    <table class="w-full min-w-[960px] table-fixed text-sm">
+                      <!-- 페이지마다 내용 길이가 달라도 열 너비가 바뀌지 않도록 고정한다. 오류 열은 남은 너비를 쓴다. -->
+                      <colgroup>
+                        <col class="w-[7%]" />
+                        <col class="w-[7%]" />
+                        <col class="w-[6%]" />
+                        <col class="w-[9%]" />
+                        <col class="w-[7%]" />
+                        <col class="w-[6%]" />
+                        <col class="w-[15%]" />
+                        <col class="w-[8%]" />
+                        <col />
+                      </colgroup>
+                      <thead
+                        class="sticky top-0 z-10 whitespace-nowrap border-b border-gray-200 bg-gray-50"
+                      >
                         <tr>
                           <th class="px-3 py-2 text-center text-xs font-semibold text-gray-500">
                             요청순번
@@ -1145,7 +1159,7 @@ onUnmounted(() => {
                             {{ formatRunMillis(detail.runMillis) }}
                           </td>
 
-                          <td class="max-w-xs px-3 py-2 text-gray-600">
+                          <td class="px-3 py-2 text-gray-600">
                             <div class="flex items-center justify-between gap-2">
                               <div
                                 class="min-w-0 flex-1 truncate"
