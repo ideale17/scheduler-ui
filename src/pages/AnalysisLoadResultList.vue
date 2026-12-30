@@ -2,6 +2,7 @@
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { getAnalysisModelList } from '@/api/analysisModelApi'
 import { getAnalysisLoadResults } from '@/api/analysisLoadApi'
+import TablePagination from '@/components/TablePagination.vue'
 
 const inputClass =
   'w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm outline-none focus:border-gray-500'
@@ -25,35 +26,13 @@ const targetTable = computed(() => {
 // 2. 적재 데이터 및 페이징 정보
 const columns = ref([])
 const resultList = ref([])
+const resultScrollRef = ref(null)
 
 const currentPage = ref(1)
 const pageSize = 50
 const totalCount = ref(0)
 
 const totalPages = computed(() => Math.max(1, Math.ceil(totalCount.value / pageSize)))
-
-const visiblePages = computed(() => {
-  const pageCount = Math.min(5, totalPages.value)
-  const firstPage = Math.max(1, Math.min(currentPage.value - 2, totalPages.value - pageCount + 1))
-
-  return Array.from({ length: pageCount }, (_, index) => firstPage + index)
-})
-
-const startRow = computed(() => {
-  if (resultList.value.length === 0) {
-    return 0
-  }
-
-  return (currentPage.value - 1) * pageSize + 1
-})
-
-const endRow = computed(() => {
-  if (resultList.value.length === 0) {
-    return 0
-  }
-
-  return startRow.value + resultList.value.length - 1
-})
 
 // 3. 화면 상태
 const isLoadingModels = ref(false)
@@ -142,6 +121,9 @@ const fetchAnalysisLoadResults = async () => {
     columns.value = data.columns
     resultList.value = data.content
     totalCount.value = Number(data.totalCount || 0)
+
+    // 6. 새 페이지는 맨 위부터 보여 준다.
+    resultScrollRef.value?.scrollTo(0, 0)
   } catch (error) {
     if (requestId !== resultRequestId) {
       return
@@ -311,7 +293,10 @@ onUnmounted(() => {
       </div>
 
       <!-- 조회 중 -->
-      <div v-else-if="isLoadingResults" class="p-10 text-center text-sm text-gray-500">
+      <div
+        v-else-if="isLoadingResults && resultList.length === 0"
+        class="p-10 text-center text-sm text-gray-500"
+      >
         적재 데이터를 불러오는 중입니다.
       </div>
 
@@ -324,16 +309,23 @@ onUnmounted(() => {
       <div v-else class="p-4">
         <div
           v-if="columns.length > 0"
-          class="overflow-x-auto rounded-lg border border-gray-200 bg-white"
+          ref="resultScrollRef"
+          class="overflow-auto rounded-lg border border-gray-200 bg-white"
+          :class="totalPages > 1 ? 'h-[600px]' : 'max-h-[600px]'"
         >
-          <table class="w-full text-sm">
+          <!-- 페이지마다 열 너비가 달라지지 않도록 모든 열을 같은 너비(최소 180px)로 고정한다. -->
+          <table
+            class="w-full table-fixed text-sm"
+            :style="{ minWidth: `${columns.length * 180}px` }"
+          >
             <!-- 대상 테이블 컬럼 -->
-            <thead class="border-b border-gray-200 bg-gray-50">
+            <thead class="sticky top-0 z-10 border-b border-gray-200 bg-gray-50">
               <tr>
                 <th
                   v-for="column in columns"
                   :key="column.columnName"
-                  class="whitespace-nowrap px-4 py-3 text-center text-xs font-semibold text-gray-500"
+                  class="truncate px-4 py-3 text-center text-xs font-semibold text-gray-500"
+                  :title="column.columnName"
                 >
                   {{ column.columnName }}
                 </th>
@@ -350,7 +342,8 @@ onUnmounted(() => {
                 <td
                   v-for="column in columns"
                   :key="column.columnName"
-                  class="whitespace-nowrap px-4 py-3 text-center text-gray-700"
+                  class="truncate px-4 py-3 text-center text-gray-700"
+                  :title="formatValue(result[column.columnName])"
                 >
                   {{ formatValue(result[column.columnName]) }}
                 </td>
@@ -372,57 +365,14 @@ onUnmounted(() => {
       </div>
 
       <!-- 페이지 이동 -->
-      <div
-        v-if="totalCount > 0 && !errorMessage"
-        class="grid gap-3 border-t border-gray-200 p-4 text-sm sm:grid-cols-[1fr_auto_1fr] sm:items-center"
-      >
-        <span
-          class="text-center text-gray-500 sm:text-left"
-          :class="{ invisible: isLoadingResults }"
-        >
-          {{ startRow.toLocaleString() }}-{{ endRow.toLocaleString() }}행 /
-          {{ totalCount.toLocaleString() }}건
-        </span>
-
-        <nav
-          aria-label="적재 데이터 페이지"
-          class="flex flex-wrap items-center justify-center gap-2"
-        >
-          <button
-            type="button"
-            :disabled="currentPage <= 1 || isLoadingResults"
-            class="rounded-md border border-gray-300 px-3 py-1.5 hover:bg-gray-50 disabled:opacity-40"
-            @click="changePage(currentPage - 1)"
-          >
-            이전
-          </button>
-
-          <button
-            v-for="page in visiblePages"
-            :key="page"
-            type="button"
-            :aria-current="currentPage === page ? 'page' : undefined"
-            :disabled="isLoadingResults"
-            class="min-w-9 rounded-md border px-3 py-1.5 disabled:opacity-40"
-            :class="
-              currentPage === page
-                ? 'border-gray-900 bg-gray-900 text-white'
-                : 'border-gray-300 text-gray-700 hover:bg-gray-50'
-            "
-            @click="changePage(page)"
-          >
-            {{ page }}
-          </button>
-
-          <button
-            type="button"
-            :disabled="currentPage >= totalPages || isLoadingResults"
-            class="rounded-md border border-gray-300 px-3 py-1.5 hover:bg-gray-50 disabled:opacity-40"
-            @click="changePage(currentPage + 1)"
-          >
-            다음
-          </button>
-        </nav>
+      <div v-if="totalCount > 0 && !errorMessage" class="border-t border-gray-200 p-4">
+        <TablePagination
+          :current-page="currentPage"
+          :total-count="totalCount"
+          :page-size="pageSize"
+          :disabled="isLoadingResults"
+          @change="changePage"
+        />
       </div>
     </section>
   </div>

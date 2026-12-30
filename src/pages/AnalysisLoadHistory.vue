@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { getAnalysisLoadHistory } from '@/api/analysisLoadApi'
 import { getAnalysisModelList } from '@/api/analysisModelApi'
 import { getExternalApiList } from '@/api/externalApi'
+import TablePagination from '@/components/TablePagination.vue'
 
 // 화면 상태
 const route = useRoute()
@@ -48,26 +49,6 @@ const totalPages = computed(() => {
   }
 
   return Math.ceil(totalCount.value / pageSize.value)
-})
-
-const visiblePages = computed(() => {
-  const maxVisiblePages = 5
-
-  let startPage = Math.max(currentPage.value - Math.floor(maxVisiblePages / 2), 1)
-  let endPage = startPage + maxVisiblePages - 1
-
-  if (endPage > totalPages.value) {
-    endPage = totalPages.value
-    startPage = Math.max(endPage - maxVisiblePages + 1, 1)
-  }
-
-  const pages = []
-
-  for (let page = startPage; page <= endPage; page++) {
-    pages.push(page)
-  }
-
-  return pages
 })
 
 // URL Query를 화면의 검색조건과 페이지에 반영한다.
@@ -390,7 +371,7 @@ onUnmounted(() => {
 
     <!-- 로딩 -->
     <div
-      v-if="isLoading"
+      v-if="isLoading && historyList.length === 0"
       class="rounded-lg border border-gray-200 bg-white px-6 py-10 text-center text-sm text-gray-500"
     >
       적재 실행 이력을 불러오는 중입니다.
@@ -399,9 +380,22 @@ onUnmounted(() => {
     <!-- 적재 실행 이력 -->
     <div
       v-else-if="historyList.length > 0"
-      class="min-h-[420px] overflow-x-auto rounded-lg border border-gray-200 bg-white"
+      class="overflow-x-auto rounded-lg border border-gray-200 bg-white"
+      :class="totalPages > 1 ? 'min-h-[592px]' : 'min-h-[420px]'"
     >
-      <table class="w-full text-sm">
+      <table class="w-full min-w-[1140px] table-fixed text-sm">
+        <!-- 페이지마다 열 너비가 달라지지 않도록 고정한다. 너비가 없는 열은 남는 공간을 나눠 쓴다. -->
+        <colgroup>
+          <col class="w-[120px]" />
+          <col />
+          <col />
+          <col class="w-[80px]" />
+          <col class="w-[100px]" />
+          <col class="w-[90px]" />
+          <col class="w-[100px]" />
+          <col class="w-[176px]" />
+          <col class="w-[90px]" />
+        </colgroup>
         <thead class="border-b border-gray-200 bg-gray-50">
           <tr>
             <th class="px-4 py-3 text-center text-xs font-semibold uppercase text-gray-500">
@@ -439,11 +433,16 @@ onUnmounted(() => {
             <tr class="transition-colors hover:bg-gray-50">
               <td class="px-4 py-3 text-center text-gray-600">{{ history.rawDataId }}</td>
 
-              <td class="px-4 py-3 text-center font-medium text-gray-900">
+              <td
+                class="truncate px-4 py-3 text-center font-medium text-gray-900"
+                :title="history.apiName || `API #${history.externalApiId}`"
+              >
                 {{ history.apiName || `API #${history.externalApiId}` }}
               </td>
 
-              <td class="px-4 py-3 text-center text-gray-700">{{ history.modelName }}</td>
+              <td class="truncate px-4 py-3 text-center text-gray-700" :title="history.modelName">
+                {{ history.modelName }}
+              </td>
 
               <td class="px-4 py-3 text-center text-gray-600">v{{ history.modelVersionNo }}</td>
 
@@ -542,39 +541,13 @@ onUnmounted(() => {
     </div>
 
     <!-- 페이징 -->
-    <div v-if="!isLoading && totalCount > 0" class="flex items-center justify-center gap-2">
-      <button
-        type="button"
-        :disabled="currentPage === 1"
-        class="rounded-md border border-gray-300 bg-white px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40"
-        @click="changePage(currentPage - 1)"
-      >
-        이전
-      </button>
-
-      <button
-        v-for="page in visiblePages"
-        :key="page"
-        type="button"
-        class="min-w-9 rounded-md border px-3 py-1.5 text-sm"
-        :class="
-          currentPage === page
-            ? 'border-gray-900 bg-gray-900 text-white'
-            : 'border-gray-300 bg-white text-gray-700 hover:bg-gray-50'
-        "
-        @click="changePage(page)"
-      >
-        {{ page }}
-      </button>
-
-      <button
-        type="button"
-        :disabled="currentPage === totalPages"
-        class="rounded-md border border-gray-300 bg-white px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40"
-        @click="changePage(currentPage + 1)"
-      >
-        다음
-      </button>
-    </div>
+    <TablePagination
+      v-if="totalCount > 0"
+      :current-page="currentPage"
+      :total-count="totalCount"
+      :page-size="pageSize"
+      :disabled="isLoading"
+      @change="changePage"
+    />
   </div>
 </template>

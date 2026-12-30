@@ -183,15 +183,6 @@ const detailTotalPages = computed(() =>
   Math.max(Math.ceil(detailFilteredCount.value / DETAIL_PAGE_SIZE), 1),
 )
 
-// 예: '1~50 / 307건'
-const detailRangeLabel = computed(() => {
-  const offset = (detailPage.value - 1) * DETAIL_PAGE_SIZE
-  const start = (offset + 1).toLocaleString()
-  const end = (offset + detailList.value.length).toLocaleString()
-
-  return `${start}~${end} / ${detailFilteredCount.value.toLocaleString()}건`
-})
-
 // URL Query를 화면의 검색조건과 페이지에 반영한다.
 const applyRouteQuery = () => {
   searchCondition.value = {
@@ -832,9 +823,24 @@ onUnmounted(() => {
     <!-- 호출 이력 -->
     <div
       v-if="historyList.length > 0"
-      class="min-h-[420px] overflow-x-auto rounded-lg border border-gray-200 bg-white"
+      class="overflow-x-auto rounded-lg border border-gray-200 bg-white"
+      :class="totalPages > 1 ? 'min-h-[592px]' : 'min-h-[420px]'"
     >
-      <table class="w-full text-sm">
+      <table class="w-full min-w-[1150px] table-fixed text-sm">
+        <!-- 페이지마다 열 너비가 달라지지 않도록 고정한다. 너비가 없는 열은 남는 공간을 나눠 쓴다. -->
+        <colgroup>
+          <col class="w-[96px]" />
+          <col />
+          <col class="w-[172px]" />
+          <col class="w-[84px]" />
+          <col class="w-[88px]" />
+          <col class="w-[76px]" />
+          <col class="w-[92px]" />
+          <col class="w-[92px]" />
+          <col class="w-[112px]" />
+          <col class="w-[136px]" />
+          <col class="w-[84px]" />
+        </colgroup>
         <thead class="border-b border-gray-200 bg-gray-50">
           <tr>
             <th class="px-4 py-3 text-center text-xs font-semibold uppercase text-gray-500">
@@ -883,7 +889,10 @@ onUnmounted(() => {
                 {{ formatExecutionId(history.executionId) }}
               </td>
 
-              <td class="px-4 py-3 text-center font-medium text-gray-900">
+              <td
+                class="truncate px-4 py-3 text-center font-medium text-gray-900"
+                :title="history.apiName || `API #${history.externalApiId}`"
+              >
                 {{ history.apiName || `API #${history.externalApiId}` }}
               </td>
 
@@ -943,11 +952,11 @@ onUnmounted(() => {
                 {{ formatRunMillis(history.apiRunMillis) }}
               </td>
 
-              <td class="px-4 py-3 text-center text-gray-600">
+              <td class="whitespace-nowrap px-4 py-3 text-center text-gray-600">
                 {{ getExecutionType(history.fireInstanceId) }}
               </td>
 
-              <td class="px-4 py-3 text-center text-gray-600">
+              <td class="whitespace-nowrap px-4 py-3 text-center text-gray-600">
                 {{ getReprocessType(history.reprocessMode) }}
               </td>
 
@@ -1052,7 +1061,8 @@ onUnmounted(() => {
                   <div
                     v-else-if="detailList.length > 0"
                     ref="detailScrollRef"
-                    class="max-h-[480px] overflow-auto [contain:inline-size] [scrollbar-gutter:stable] rounded-md border border-gray-200"
+                    class="overflow-auto [contain:inline-size] [scrollbar-gutter:stable] rounded-md border border-gray-200"
+                    :class="detailTotalPages > 1 ? 'h-[480px]' : 'max-h-[480px]'"
                   >
                     <table class="w-full min-w-[960px] table-fixed text-sm">
                       <!-- 페이지마다 내용 길이가 달라도 열 너비가 바뀌지 않도록 고정한다. 오류 열은 남은 너비를 쓴다. -->
@@ -1204,20 +1214,15 @@ onUnmounted(() => {
                   </div>
 
                   <!-- 호출 시도 이력 건수와 페이징 -->
-                  <div
+                  <TablePagination
                     v-if="detailList.length > 0"
-                    class="mt-3 flex flex-col items-start gap-2 sm:grid sm:grid-cols-[1fr_auto_1fr] sm:items-center"
-                  >
-                    <span class="text-xs text-gray-500">{{ detailRangeLabel }}</span>
-
-                    <TablePagination
-                      v-if="detailTotalPages > 1"
-                      small
-                      :current-page="detailPage"
-                      :total-pages="detailTotalPages"
-                      @change="(page) => fetchDetailPage(page, detailFailedOnly)"
-                    />
-                  </div>
+                    class="mt-3"
+                    small
+                    :current-page="detailPage"
+                    :total-count="detailFilteredCount"
+                    :page-size="DETAIL_PAGE_SIZE"
+                    @change="(page) => fetchDetailPage(page, detailFailedOnly)"
+                  />
                 </div>
 
                 <!-- Raw Data 목록 이동 -->
@@ -1252,7 +1257,8 @@ onUnmounted(() => {
     <TablePagination
       v-if="totalCount > 0"
       :current-page="currentPage"
-      :total-pages="totalPages"
+      :total-count="totalCount"
+      :page-size="pageSize"
       @change="changePage"
     />
 
