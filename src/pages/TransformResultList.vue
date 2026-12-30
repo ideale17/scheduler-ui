@@ -376,7 +376,7 @@ onUnmounted(() => {
 
     <!-- 로딩 -->
     <div
-      v-if="isLoading"
+      v-if="isLoading && transformResultList.length === 0"
       class="rounded-lg border border-gray-200 bg-white px-6 py-10 text-center text-sm text-gray-500"
     >
       가공 결과 목록을 불러오는 중입니다.
@@ -385,9 +385,22 @@ onUnmounted(() => {
     <!-- 가공 결과 목록 -->
     <div
       v-else-if="transformResultList.length > 0"
-      class="min-h-[420px] overflow-x-auto rounded-lg border border-gray-200 bg-white"
+      class="overflow-x-auto rounded-lg border border-gray-200 bg-white"
+      :class="totalPages > 1 ? 'min-h-[592px]' : 'min-h-[420px]'"
     >
-      <table class="w-full text-sm">
+      <table class="w-full min-w-[1140px] table-fixed text-sm">
+        <!-- 페이지마다 열 너비가 달라지지 않도록 고정한다. 너비가 없는 열은 남는 공간을 나눠 쓴다. -->
+        <colgroup>
+          <col class="w-[100px]" />
+          <col class="w-[120px]" />
+          <col />
+          <col />
+          <col class="w-[110px]" />
+          <col class="w-[80px]" />
+          <col class="w-[90px]" />
+          <col class="w-[176px]" />
+          <col class="w-[90px]" />
+        </colgroup>
         <thead class="border-b border-gray-200 bg-gray-50">
           <tr>
             <th class="px-4 py-3 text-center text-xs font-semibold text-gray-500">작업 ID</th>
@@ -413,11 +426,14 @@ onUnmounted(() => {
                 {{ item.rawDataId }}
               </td>
 
-              <td class="px-4 py-3 text-center font-medium text-gray-900">
+              <td
+                class="truncate px-4 py-3 text-center font-medium text-gray-900"
+                :title="item.apiName || `API #${item.externalApiId}`"
+              >
                 {{ item.apiName || `API #${item.externalApiId}` }}
               </td>
 
-              <td class="px-4 py-3 text-center text-gray-700">
+              <td class="truncate px-4 py-3 text-center text-gray-700" :title="item.ruleName">
                 {{ item.ruleName }}
               </td>
 
@@ -497,8 +513,13 @@ onUnmounted(() => {
     </div>
 
     <!-- 페이징 -->
-    <div v-if="!isLoading && totalCount > 0" class="flex items-center justify-center gap-2">
-      <TablePagination :current-page="currentPage" :total-pages="totalPages" @change="changePage" />
+    <div v-if="totalCount > 0" class="flex items-center justify-center gap-2">
+      <TablePagination
+        :current-page="currentPage"
+        :total-pages="totalPages"
+        :disabled="isLoading"
+        @change="changePage"
+      />
 
       <span class="ml-2 text-xs text-gray-500">총 {{ totalCount }}건</span>
     </div>

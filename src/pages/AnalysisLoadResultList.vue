@@ -26,6 +26,7 @@ const targetTable = computed(() => {
 // 2. 적재 데이터 및 페이징 정보
 const columns = ref([])
 const resultList = ref([])
+const resultScrollRef = ref(null)
 
 const currentPage = ref(1)
 const pageSize = 50
@@ -136,6 +137,9 @@ const fetchAnalysisLoadResults = async () => {
     columns.value = data.columns
     resultList.value = data.content
     totalCount.value = Number(data.totalCount || 0)
+
+    // 6. 새 페이지는 맨 위부터 보여 준다.
+    resultScrollRef.value?.scrollTo(0, 0)
   } catch (error) {
     if (requestId !== resultRequestId) {
       return
@@ -305,7 +309,10 @@ onUnmounted(() => {
       </div>
 
       <!-- 조회 중 -->
-      <div v-else-if="isLoadingResults" class="p-10 text-center text-sm text-gray-500">
+      <div
+        v-else-if="isLoadingResults && resultList.length === 0"
+        class="p-10 text-center text-sm text-gray-500"
+      >
         적재 데이터를 불러오는 중입니다.
       </div>
 
@@ -318,16 +325,23 @@ onUnmounted(() => {
       <div v-else class="p-4">
         <div
           v-if="columns.length > 0"
-          class="overflow-x-auto rounded-lg border border-gray-200 bg-white"
+          ref="resultScrollRef"
+          class="overflow-auto rounded-lg border border-gray-200 bg-white"
+          :class="totalPages > 1 ? 'h-[600px]' : 'max-h-[600px]'"
         >
-          <table class="w-full text-sm">
+          <!-- 페이지마다 열 너비가 달라지지 않도록 모든 열을 같은 너비(최소 180px)로 고정한다. -->
+          <table
+            class="w-full table-fixed text-sm"
+            :style="{ minWidth: `${columns.length * 180}px` }"
+          >
             <!-- 대상 테이블 컬럼 -->
-            <thead class="border-b border-gray-200 bg-gray-50">
+            <thead class="sticky top-0 z-10 border-b border-gray-200 bg-gray-50">
               <tr>
                 <th
                   v-for="column in columns"
                   :key="column.columnName"
-                  class="whitespace-nowrap px-4 py-3 text-center text-xs font-semibold text-gray-500"
+                  class="truncate px-4 py-3 text-center text-xs font-semibold text-gray-500"
+                  :title="column.columnName"
                 >
                   {{ column.columnName }}
                 </th>
@@ -344,7 +358,8 @@ onUnmounted(() => {
                 <td
                   v-for="column in columns"
                   :key="column.columnName"
-                  class="whitespace-nowrap px-4 py-3 text-center text-gray-700"
+                  class="truncate px-4 py-3 text-center text-gray-700"
+                  :title="formatValue(result[column.columnName])"
                 >
                   {{ formatValue(result[column.columnName]) }}
                 </td>

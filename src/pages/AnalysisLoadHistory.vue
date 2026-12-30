@@ -371,7 +371,7 @@ onUnmounted(() => {
 
     <!-- 로딩 -->
     <div
-      v-if="isLoading"
+      v-if="isLoading && historyList.length === 0"
       class="rounded-lg border border-gray-200 bg-white px-6 py-10 text-center text-sm text-gray-500"
     >
       적재 실행 이력을 불러오는 중입니다.
@@ -380,9 +380,22 @@ onUnmounted(() => {
     <!-- 적재 실행 이력 -->
     <div
       v-else-if="historyList.length > 0"
-      class="min-h-[420px] overflow-x-auto rounded-lg border border-gray-200 bg-white"
+      class="overflow-x-auto rounded-lg border border-gray-200 bg-white"
+      :class="totalPages > 1 ? 'min-h-[592px]' : 'min-h-[420px]'"
     >
-      <table class="w-full text-sm">
+      <table class="w-full min-w-[1140px] table-fixed text-sm">
+        <!-- 페이지마다 열 너비가 달라지지 않도록 고정한다. 너비가 없는 열은 남는 공간을 나눠 쓴다. -->
+        <colgroup>
+          <col class="w-[120px]" />
+          <col />
+          <col />
+          <col class="w-[80px]" />
+          <col class="w-[100px]" />
+          <col class="w-[90px]" />
+          <col class="w-[100px]" />
+          <col class="w-[176px]" />
+          <col class="w-[90px]" />
+        </colgroup>
         <thead class="border-b border-gray-200 bg-gray-50">
           <tr>
             <th class="px-4 py-3 text-center text-xs font-semibold uppercase text-gray-500">
@@ -420,11 +433,16 @@ onUnmounted(() => {
             <tr class="transition-colors hover:bg-gray-50">
               <td class="px-4 py-3 text-center text-gray-600">{{ history.rawDataId }}</td>
 
-              <td class="px-4 py-3 text-center font-medium text-gray-900">
+              <td
+                class="truncate px-4 py-3 text-center font-medium text-gray-900"
+                :title="history.apiName || `API #${history.externalApiId}`"
+              >
                 {{ history.apiName || `API #${history.externalApiId}` }}
               </td>
 
-              <td class="px-4 py-3 text-center text-gray-700">{{ history.modelName }}</td>
+              <td class="truncate px-4 py-3 text-center text-gray-700" :title="history.modelName">
+                {{ history.modelName }}
+              </td>
 
               <td class="px-4 py-3 text-center text-gray-600">v{{ history.modelVersionNo }}</td>
 
@@ -524,9 +542,10 @@ onUnmounted(() => {
 
     <!-- 페이징 -->
     <TablePagination
-      v-if="!isLoading && totalCount > 0"
+      v-if="totalCount > 0"
       :current-page="currentPage"
       :total-pages="totalPages"
+      :disabled="isLoading"
       @change="changePage"
     />
   </div>

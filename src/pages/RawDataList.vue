@@ -333,7 +333,7 @@ onUnmounted(() => {
 
     <!-- 로딩 -->
     <div
-      v-if="isLoading"
+      v-if="isLoading && rawDataList.length === 0"
       class="rounded-lg border border-gray-200 bg-white px-6 py-10 text-center text-sm text-gray-500"
     >
       Raw Data 목록을 불러오는 중입니다.
@@ -342,9 +342,19 @@ onUnmounted(() => {
     <!-- Raw Data 목록 -->
     <div
       v-else-if="rawDataList.length > 0"
-      class="min-h-[420px] overflow-x-auto rounded-lg border border-gray-200 bg-white"
+      class="overflow-x-auto rounded-lg border border-gray-200 bg-white"
+      :class="totalPages > 1 ? 'min-h-[592px]' : 'min-h-[420px]'"
     >
-      <table class="w-full text-sm">
+      <table class="w-full min-w-[960px] table-fixed text-sm">
+        <!-- 페이지마다 열 너비가 달라지지 않도록 고정한다. 너비가 없는 열은 남는 공간을 나눠 쓴다. -->
+        <colgroup>
+          <col class="w-[110px]" />
+          <col />
+          <col class="w-[100px]" />
+          <col class="w-[260px]" />
+          <col class="w-[176px]" />
+          <col class="w-[90px]" />
+        </colgroup>
         <thead class="border-b border-gray-200 bg-gray-50">
           <tr>
             <th class="px-4 py-3 text-center text-xs font-semibold text-gray-500">ID</th>
@@ -362,7 +372,10 @@ onUnmounted(() => {
               {{ item.rawDataId }}
             </td>
 
-            <td class="px-4 py-3 text-center font-medium text-gray-900">
+            <td
+              class="truncate px-4 py-3 text-center font-medium text-gray-900"
+              :title="item.apiName || `API #${item.externalApiId}`"
+            >
               {{ item.apiName || `API #${item.externalApiId}` }}
             </td>
 
@@ -370,7 +383,10 @@ onUnmounted(() => {
               {{ item.requestSequence }}
             </td>
 
-            <td class="px-4 py-3 text-center text-gray-600">
+            <td
+              class="truncate px-4 py-3 text-center text-gray-600"
+              :title="item.contentType || '-'"
+            >
               {{ item.contentType || '-' }}
             </td>
 
@@ -404,9 +420,10 @@ onUnmounted(() => {
 
     <!-- 페이징 -->
     <TablePagination
-      v-if="!isLoading && totalCount > 0"
+      v-if="totalCount > 0"
       :current-page="currentPage"
       :total-pages="totalPages"
+      :disabled="isLoading"
       @change="changePage"
     />
   </div>
