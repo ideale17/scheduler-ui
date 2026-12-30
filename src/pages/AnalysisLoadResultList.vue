@@ -2,6 +2,7 @@
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { getAnalysisModelList } from '@/api/analysisModelApi'
 import { getAnalysisLoadResults } from '@/api/analysisLoadApi'
+import TablePagination from '@/components/TablePagination.vue'
 
 const inputClass =
   'w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm outline-none focus:border-gray-500'
@@ -31,13 +32,6 @@ const pageSize = 50
 const totalCount = ref(0)
 
 const totalPages = computed(() => Math.max(1, Math.ceil(totalCount.value / pageSize)))
-
-const visiblePages = computed(() => {
-  const pageCount = Math.min(5, totalPages.value)
-  const firstPage = Math.max(1, Math.min(currentPage.value - 2, totalPages.value - pageCount + 1))
-
-  return Array.from({ length: pageCount }, (_, index) => firstPage + index)
-})
 
 const startRow = computed(() => {
   if (resultList.value.length === 0) {
@@ -384,45 +378,12 @@ onUnmounted(() => {
           {{ totalCount.toLocaleString() }}건
         </span>
 
-        <nav
-          aria-label="적재 데이터 페이지"
-          class="flex flex-wrap items-center justify-center gap-2"
-        >
-          <button
-            type="button"
-            :disabled="currentPage <= 1 || isLoadingResults"
-            class="rounded-md border border-gray-300 px-3 py-1.5 hover:bg-gray-50 disabled:opacity-40"
-            @click="changePage(currentPage - 1)"
-          >
-            이전
-          </button>
-
-          <button
-            v-for="page in visiblePages"
-            :key="page"
-            type="button"
-            :aria-current="currentPage === page ? 'page' : undefined"
-            :disabled="isLoadingResults"
-            class="min-w-9 rounded-md border px-3 py-1.5 disabled:opacity-40"
-            :class="
-              currentPage === page
-                ? 'border-gray-900 bg-gray-900 text-white'
-                : 'border-gray-300 text-gray-700 hover:bg-gray-50'
-            "
-            @click="changePage(page)"
-          >
-            {{ page }}
-          </button>
-
-          <button
-            type="button"
-            :disabled="currentPage >= totalPages || isLoadingResults"
-            class="rounded-md border border-gray-300 px-3 py-1.5 hover:bg-gray-50 disabled:opacity-40"
-            @click="changePage(currentPage + 1)"
-          >
-            다음
-          </button>
-        </nav>
+        <TablePagination
+          :current-page="currentPage"
+          :total-pages="totalPages"
+          :disabled="isLoadingResults"
+          @change="changePage"
+        />
       </div>
     </section>
   </div>

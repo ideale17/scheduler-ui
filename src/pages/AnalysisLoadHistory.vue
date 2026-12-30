@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { getAnalysisLoadHistory } from '@/api/analysisLoadApi'
 import { getAnalysisModelList } from '@/api/analysisModelApi'
 import { getExternalApiList } from '@/api/externalApi'
+import TablePagination from '@/components/TablePagination.vue'
 
 // 화면 상태
 const route = useRoute()
@@ -48,26 +49,6 @@ const totalPages = computed(() => {
   }
 
   return Math.ceil(totalCount.value / pageSize.value)
-})
-
-const visiblePages = computed(() => {
-  const maxVisiblePages = 5
-
-  let startPage = Math.max(currentPage.value - Math.floor(maxVisiblePages / 2), 1)
-  let endPage = startPage + maxVisiblePages - 1
-
-  if (endPage > totalPages.value) {
-    endPage = totalPages.value
-    startPage = Math.max(endPage - maxVisiblePages + 1, 1)
-  }
-
-  const pages = []
-
-  for (let page = startPage; page <= endPage; page++) {
-    pages.push(page)
-  }
-
-  return pages
 })
 
 // URL Query를 화면의 검색조건과 페이지에 반영한다.
@@ -542,39 +523,11 @@ onUnmounted(() => {
     </div>
 
     <!-- 페이징 -->
-    <div v-if="!isLoading && totalCount > 0" class="flex items-center justify-center gap-2">
-      <button
-        type="button"
-        :disabled="currentPage === 1"
-        class="rounded-md border border-gray-300 bg-white px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40"
-        @click="changePage(currentPage - 1)"
-      >
-        이전
-      </button>
-
-      <button
-        v-for="page in visiblePages"
-        :key="page"
-        type="button"
-        class="min-w-9 rounded-md border px-3 py-1.5 text-sm"
-        :class="
-          currentPage === page
-            ? 'border-gray-900 bg-gray-900 text-white'
-            : 'border-gray-300 bg-white text-gray-700 hover:bg-gray-50'
-        "
-        @click="changePage(page)"
-      >
-        {{ page }}
-      </button>
-
-      <button
-        type="button"
-        :disabled="currentPage === totalPages"
-        class="rounded-md border border-gray-300 bg-white px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40"
-        @click="changePage(currentPage + 1)"
-      >
-        다음
-      </button>
-    </div>
+    <TablePagination
+      v-if="!isLoading && totalCount > 0"
+      :current-page="currentPage"
+      :total-pages="totalPages"
+      @change="changePage"
+    />
   </div>
 </template>

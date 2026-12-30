@@ -8,6 +8,8 @@ const props = defineProps({
   totalPages: { type: Number, required: true },
   // 상세 영역처럼 좁은 곳에서는 작은 버튼을 사용한다.
   small: { type: Boolean, default: false },
+  // 조회 중에는 모든 버튼을 막는다.
+  disabled: { type: Boolean, default: false },
 })
 
 const emit = defineEmits(['change'])
@@ -40,13 +42,13 @@ const sizeClass = computed(() => (props.small ? 'px-2.5 py-1 text-xs' : 'px-3 py
 <template>
   <nav
     aria-label="페이지 이동"
-    class="flex items-center justify-center"
+    class="flex flex-wrap items-center justify-center"
     :class="small ? 'gap-1' : 'gap-2'"
   >
     <button
       v-if="showEdgeButtons"
       type="button"
-      :disabled="currentPage <= 1"
+      :disabled="disabled || currentPage <= 1"
       class="hidden rounded-md border border-gray-300 bg-white text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40 sm:block"
       :class="sizeClass"
       @click="emit('change', 1)"
@@ -56,7 +58,7 @@ const sizeClass = computed(() => (props.small ? 'px-2.5 py-1 text-xs' : 'px-3 py
 
     <button
       type="button"
-      :disabled="currentPage <= 1"
+      :disabled="disabled || currentPage <= 1"
       class="rounded-md border border-gray-300 bg-white text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40"
       :class="sizeClass"
       @click="emit('change', currentPage - 1)"
@@ -68,8 +70,9 @@ const sizeClass = computed(() => (props.small ? 'px-2.5 py-1 text-xs' : 'px-3 py
       v-for="page in visiblePages"
       :key="page"
       type="button"
+      :disabled="disabled"
       :aria-current="currentPage === page ? 'page' : undefined"
-      class="rounded-md border"
+      class="rounded-md border disabled:cursor-not-allowed disabled:opacity-40"
       :class="[
         sizeClass,
         small ? 'min-w-8' : 'min-w-9',
@@ -84,7 +87,7 @@ const sizeClass = computed(() => (props.small ? 'px-2.5 py-1 text-xs' : 'px-3 py
 
     <button
       type="button"
-      :disabled="currentPage >= totalPages"
+      :disabled="disabled || currentPage >= totalPages"
       class="rounded-md border border-gray-300 bg-white text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40"
       :class="sizeClass"
       @click="emit('change', currentPage + 1)"
@@ -95,7 +98,7 @@ const sizeClass = computed(() => (props.small ? 'px-2.5 py-1 text-xs' : 'px-3 py
     <button
       v-if="showEdgeButtons"
       type="button"
-      :disabled="currentPage >= totalPages"
+      :disabled="disabled || currentPage >= totalPages"
       class="hidden rounded-md border border-gray-300 bg-white text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40 sm:block"
       :class="sizeClass"
       @click="emit('change', totalPages)"
