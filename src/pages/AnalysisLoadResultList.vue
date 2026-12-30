@@ -34,22 +34,6 @@ const totalCount = ref(0)
 
 const totalPages = computed(() => Math.max(1, Math.ceil(totalCount.value / pageSize)))
 
-const startRow = computed(() => {
-  if (resultList.value.length === 0) {
-    return 0
-  }
-
-  return (currentPage.value - 1) * pageSize + 1
-})
-
-const endRow = computed(() => {
-  if (resultList.value.length === 0) {
-    return 0
-  }
-
-  return startRow.value + resultList.value.length - 1
-})
-
 // 3. 화면 상태
 const isLoadingModels = ref(false)
 const isLoadingResults = ref(false)
@@ -381,21 +365,11 @@ onUnmounted(() => {
       </div>
 
       <!-- 페이지 이동 -->
-      <div
-        v-if="totalCount > 0 && !errorMessage"
-        class="grid gap-3 border-t border-gray-200 p-4 text-sm sm:grid-cols-[1fr_auto_1fr] sm:items-center"
-      >
-        <span
-          class="text-center text-gray-500 sm:text-left"
-          :class="{ invisible: isLoadingResults }"
-        >
-          {{ startRow.toLocaleString() }}-{{ endRow.toLocaleString() }}행 /
-          {{ totalCount.toLocaleString() }}건
-        </span>
-
+      <div v-if="totalCount > 0 && !errorMessage" class="border-t border-gray-200 p-4">
         <TablePagination
           :current-page="currentPage"
-          :total-pages="totalPages"
+          :total-count="totalCount"
+          :page-size="pageSize"
           :disabled="isLoadingResults"
           @change="changePage"
         />

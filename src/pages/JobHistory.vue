@@ -559,7 +559,8 @@ onUnmounted(() => {
     <TablePagination
       v-if="totalCount > 0"
       :current-page="currentPage"
-      :total-pages="totalPages"
+      :total-count="totalCount"
+      :page-size="pageSize"
       @change="changePage"
     />
   </div>

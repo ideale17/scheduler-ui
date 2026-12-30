@@ -513,15 +513,13 @@ onUnmounted(() => {
     </div>
 
     <!-- 페이징 -->
-    <div v-if="totalCount > 0" class="flex items-center justify-center gap-2">
-      <TablePagination
-        :current-page="currentPage"
-        :total-pages="totalPages"
-        :disabled="isLoading"
-        @change="changePage"
-      />
-
-      <span class="ml-2 text-xs text-gray-500">총 {{ totalCount }}건</span>
-    </div>
+    <TablePagination
+      v-if="totalCount > 0"
+      :current-page="currentPage"
+      :total-count="totalCount"
+      :page-size="pageSize"
+      :disabled="isLoading"
+      @change="changePage"
+    />
   </div>
 </template>

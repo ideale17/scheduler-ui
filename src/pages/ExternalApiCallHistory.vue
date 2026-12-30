@@ -183,15 +183,6 @@ const detailTotalPages = computed(() =>
   Math.max(Math.ceil(detailFilteredCount.value / DETAIL_PAGE_SIZE), 1),
 )
 
-// 예: '1~50 / 307건'
-const detailRangeLabel = computed(() => {
-  const offset = (detailPage.value - 1) * DETAIL_PAGE_SIZE
-  const start = (offset + 1).toLocaleString()
-  const end = (offset + detailList.value.length).toLocaleString()
-
-  return `${start}~${end} / ${detailFilteredCount.value.toLocaleString()}건`
-})
-
 // URL Query를 화면의 검색조건과 페이지에 반영한다.
 const applyRouteQuery = () => {
   searchCondition.value = {
@@ -1223,20 +1214,15 @@ onUnmounted(() => {
                   </div>
 
                   <!-- 호출 시도 이력 건수와 페이징 -->
-                  <div
+                  <TablePagination
                     v-if="detailList.length > 0"
-                    class="mt-3 flex flex-col items-start gap-2 sm:grid sm:grid-cols-[1fr_auto_1fr] sm:items-center"
-                  >
-                    <span class="text-xs text-gray-500">{{ detailRangeLabel }}</span>
-
-                    <TablePagination
-                      v-if="detailTotalPages > 1"
-                      small
-                      :current-page="detailPage"
-                      :total-pages="detailTotalPages"
-                      @change="(page) => fetchDetailPage(page, detailFailedOnly)"
-                    />
-                  </div>
+                    class="mt-3"
+                    small
+                    :current-page="detailPage"
+                    :total-count="detailFilteredCount"
+                    :page-size="DETAIL_PAGE_SIZE"
+                    @change="(page) => fetchDetailPage(page, detailFailedOnly)"
+                  />
                 </div>
 
                 <!-- Raw Data 목록 이동 -->
@@ -1271,7 +1257,8 @@ onUnmounted(() => {
     <TablePagination
       v-if="totalCount > 0"
       :current-page="currentPage"
-      :total-pages="totalPages"
+      :total-count="totalCount"
+      :page-size="pageSize"
       @change="changePage"
     />
 
