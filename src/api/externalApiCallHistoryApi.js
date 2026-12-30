@@ -4,10 +4,9 @@ export const getExternalApiCallHistory = (params) => {
   return http.get('/external-api/call-history', { params })
 }
 
-export const getExternalApiCallHistoryDetail = (executionId) => {
-  return http.get('/external-api/call-history/detail', {
-    params: { executionId },
-  })
+// 한 실행의 호출 시도 이력을 페이지 단위로 조회한다.
+export const getExternalApiCallHistoryDetail = (params) => {
+  return http.get('/external-api/call-history/detail', { params })
 }
 
 // 실패한 실행을 이어서 실행할 시작 조합과 남은 조합 수를 조회한다.

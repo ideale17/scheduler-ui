@@ -9,6 +9,7 @@ import {
   getExternalApiResumePoint,
 } from '@/api/externalApiCallHistoryApi'
 import { getExternalApiList, restartExternalApi, resumeExternalApi } from '@/api/externalApi'
+import TablePagination from '@/components/TablePagination.vue'
 import { useAuthStore } from '@/stores/authStore'
 import { useToastStore } from '@/stores/toastStore'
 
@@ -33,6 +34,15 @@ const historyList = ref([])
 const selectedHistoryId = ref(null)
 const detailList = ref([])
 const detailLoading = ref(false)
+
+// 호출 시도 이력 페이징과 실패만 보기 상태
+const DETAIL_PAGE_SIZE = 50
+const detailPage = ref(1)
+const detailFailedOnly = ref(false)
+const detailTotalCount = ref(0)
+const detailFailedCount = ref(0)
+const detailScrollRef = ref(null)
+
 const isLoading = ref(false)
 const errorMessage = ref('')
 
@@ -164,24 +174,22 @@ const totalPages = computed(() => {
   return Math.ceil(totalCount.value / pageSize.value)
 })
 
-const visiblePages = computed(() => {
-  const maxVisiblePages = 5
+// 현재 필터(전체 또는 실패)에 해당하는 호출 시도 건수
+const detailFilteredCount = computed(() =>
+  detailFailedOnly.value ? detailFailedCount.value : detailTotalCount.value,
+)
 
-  let startPage = Math.max(currentPage.value - Math.floor(maxVisiblePages / 2), 1)
-  let endPage = startPage + maxVisiblePages - 1
+const detailTotalPages = computed(() =>
+  Math.max(Math.ceil(detailFilteredCount.value / DETAIL_PAGE_SIZE), 1),
+)
 
-  if (endPage > totalPages.value) {
-    endPage = totalPages.value
-    startPage = Math.max(endPage - maxVisiblePages + 1, 1)
-  }
+// 예: '1~50 / 307건'
+const detailRangeLabel = computed(() => {
+  const offset = (detailPage.value - 1) * DETAIL_PAGE_SIZE
+  const start = (offset + 1).toLocaleString()
+  const end = (offset + detailList.value.length).toLocaleString()
 
-  const pages = []
-
-  for (let page = startPage; page <= endPage; page++) {
-    pages.push(page)
-  }
-
-  return pages
+  return `${start}~${end} / ${detailFilteredCount.value.toLocaleString()}건`
 })
 
 // URL Query를 화면의 검색조건과 페이지에 반영한다.
@@ -303,7 +311,8 @@ const pollExecutionStatuses = async () => {
 
       // 끝난 실행의 상세를 보고 있으면 호출 시도 이력과 이어서 실행 위치도 갱신한다.
       if (finishedIds.includes(selectedHistoryId.value)) {
-        await fetchHistoryDetail(selectedHistoryId.value)
+        fetchResumePoint(selectedHistoryId.value)
+        await fetchDetailPage(detailPage.value, detailFailedOnly.value)
       }
 
       return
@@ -641,35 +650,56 @@ watch(
   { immediate: true },
 )
 
-// 선택한 실행의 호출 시도 이력과 이어서 실행할 위치를 조회한다.
+// 선택한 실행의 호출 시도 이력과 이어서 실행할 위치를 처음부터 조회한다.
 const fetchHistoryDetail = async (executionId) => {
-  const currentRequestId = ++detailRequestId
-
+  detailRequestId++
   detailList.value = []
+  detailPage.value = 1
+  detailFailedOnly.value = false
+  detailTotalCount.value = 0
+  detailFailedCount.value = 0
+  detailLoading.value = false
+
   fetchResumePoint(executionId)
 
-  if (!executionId) {
-    detailLoading.value = false
-    return
+  if (executionId) {
+    await fetchDetailPage(1, false)
   }
+}
+
+// 선택한 실행의 호출 시도 이력 한 페이지를 조회한다. 실패하면 보던 페이지를 유지한다.
+const fetchDetailPage = async (page, failedOnly) => {
+  const currentRequestId = ++detailRequestId
 
   detailLoading.value = true
 
   try {
-    const response = await getExternalApiCallHistoryDetail(executionId)
+    const response = await getExternalApiCallHistoryDetail({
+      executionId: selectedHistoryId.value,
+      failedOnly,
+      page,
+      size: DETAIL_PAGE_SIZE,
+    })
 
     if (currentRequestId !== detailRequestId) {
       return
     }
 
-    detailList.value = Array.isArray(response.data) ? response.data : []
+    detailList.value = Array.isArray(response.data.content) ? response.data.content : []
+    detailTotalCount.value = Number(response.data.totalCount || 0)
+    detailFailedCount.value = Number(response.data.failedCount || 0)
+    detailPage.value = page
+    detailFailedOnly.value = failedOnly
+
+    // v-for 안의 ref는 배열로 담긴다. 새 페이지는 맨 위부터 보여 준다.
+    detailScrollRef.value?.[0]?.scrollTo(0, 0)
   } catch (error) {
     if (currentRequestId !== detailRequestId) {
       return
     }
 
     console.error('External API 호출 상세 이력 조회 실패:', error)
-    detailList.value = []
+    toastStore.error('호출 시도 이력 조회 실패', '호출 시도 이력을 불러오지 못했습니다.')
   } finally {
     if (currentRequestId === detailRequestId) {
       detailLoading.value = false
@@ -988,18 +1018,58 @@ onUnmounted(() => {
                 </div>
 
                 <div class="rounded-lg border border-gray-200 bg-white p-4">
-                  <h4 class="mb-3 text-sm font-semibold text-gray-800">호출 시도 이력</h4>
+                  <div class="mb-3 flex flex-wrap items-center gap-3 sm:justify-between">
+                    <h4 class="text-sm font-semibold text-gray-800">호출 시도 이력</h4>
+                    <div v-if="detailTotalCount > 0" class="flex gap-1">
+                      <button
+                        v-for="option in [
+                          { failedOnly: false, label: '전체', count: detailTotalCount },
+                          { failedOnly: true, label: '실패', count: detailFailedCount },
+                        ]"
+                        :key="option.label"
+                        type="button"
+                        :aria-pressed="detailFailedOnly === option.failedOnly"
+                        class="rounded-md border px-3 py-1.5 text-xs font-medium"
+                        :class="
+                          detailFailedOnly === option.failedOnly
+                            ? 'border-gray-900 bg-gray-900 text-white'
+                            : 'border-gray-300 bg-white text-gray-700 hover:bg-gray-50'
+                        "
+                        @click="fetchDetailPage(1, option.failedOnly)"
+                      >
+                        {{ option.label }} {{ option.count.toLocaleString() }}건
+                      </button>
+                    </div>
+                  </div>
 
-                  <div v-if="detailLoading" class="py-4 text-sm text-gray-500">
+                  <div
+                    v-if="detailLoading && detailList.length === 0"
+                    class="py-4 text-sm text-gray-500"
+                  >
                     호출 이력을 불러오는 중입니다.
                   </div>
 
                   <div
                     v-else-if="detailList.length > 0"
-                    class="max-h-[480px] overflow-auto rounded-md border border-gray-200"
+                    ref="detailScrollRef"
+                    class="max-h-[480px] overflow-auto [contain:inline-size] [scrollbar-gutter:stable] rounded-md border border-gray-200"
                   >
-                    <table class="w-full text-sm">
-                      <thead class="sticky top-0 z-10 border-b border-gray-200 bg-gray-50">
+                    <table class="w-full min-w-[960px] table-fixed text-sm">
+                      <!-- 페이지마다 내용 길이가 달라도 열 너비가 바뀌지 않도록 고정한다. 오류 열은 남은 너비를 쓴다. -->
+                      <colgroup>
+                        <col class="w-[7%]" />
+                        <col class="w-[7%]" />
+                        <col class="w-[6%]" />
+                        <col class="w-[9%]" />
+                        <col class="w-[7%]" />
+                        <col class="w-[6%]" />
+                        <col class="w-[15%]" />
+                        <col class="w-[8%]" />
+                        <col />
+                      </colgroup>
+                      <thead
+                        class="sticky top-0 z-10 whitespace-nowrap border-b border-gray-200 bg-gray-50"
+                      >
                         <tr>
                           <th class="px-3 py-2 text-center text-xs font-semibold text-gray-500">
                             요청순번
@@ -1089,7 +1159,7 @@ onUnmounted(() => {
                             {{ formatRunMillis(detail.runMillis) }}
                           </td>
 
-                          <td class="max-w-xs px-3 py-2 text-gray-600">
+                          <td class="px-3 py-2 text-gray-600">
                             <div class="flex items-center justify-between gap-2">
                               <div
                                 class="min-w-0 flex-1 truncate"
@@ -1127,7 +1197,27 @@ onUnmounted(() => {
                     </table>
                   </div>
 
-                  <div v-else class="py-4 text-sm text-gray-500">호출 시도 이력이 없습니다.</div>
+                  <div v-else class="py-4 text-sm text-gray-500">
+                    {{
+                      detailFailedOnly ? '실패한 호출이 없습니다.' : '호출 시도 이력이 없습니다.'
+                    }}
+                  </div>
+
+                  <!-- 호출 시도 이력 건수와 페이징 -->
+                  <div
+                    v-if="detailList.length > 0"
+                    class="mt-3 flex flex-col items-start gap-2 sm:grid sm:grid-cols-[1fr_auto_1fr] sm:items-center"
+                  >
+                    <span class="text-xs text-gray-500">{{ detailRangeLabel }}</span>
+
+                    <TablePagination
+                      v-if="detailTotalPages > 1"
+                      small
+                      :current-page="detailPage"
+                      :total-pages="detailTotalPages"
+                      @change="(page) => fetchDetailPage(page, detailFailedOnly)"
+                    />
+                  </div>
                 </div>
 
                 <!-- Raw Data 목록 이동 -->
@@ -1159,40 +1249,12 @@ onUnmounted(() => {
     </div>
 
     <!-- 페이징 -->
-    <div v-if="totalCount > 0" class="flex items-center justify-center gap-2">
-      <button
-        type="button"
-        :disabled="currentPage === 1"
-        class="rounded-md border border-gray-300 bg-white px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40"
-        @click="changePage(currentPage - 1)"
-      >
-        이전
-      </button>
-
-      <button
-        v-for="page in visiblePages"
-        :key="page"
-        type="button"
-        class="min-w-9 rounded-md border px-3 py-1.5 text-sm"
-        :class="
-          currentPage === page
-            ? 'border-gray-900 bg-gray-900 text-white'
-            : 'border-gray-300 bg-white text-gray-700 hover:bg-gray-50'
-        "
-        @click="changePage(page)"
-      >
-        {{ page }}
-      </button>
-
-      <button
-        type="button"
-        :disabled="currentPage === totalPages"
-        class="rounded-md border border-gray-300 bg-white px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40"
-        @click="changePage(currentPage + 1)"
-      >
-        다음
-      </button>
-    </div>
+    <TablePagination
+      v-if="totalCount > 0"
+      :current-page="currentPage"
+      :total-pages="totalPages"
+      @change="changePage"
+    />
 
     <Teleport to="body">
       <!-- HTTP 요청 및 응답 상세 모달 -->
