@@ -1,18 +1,28 @@
 <script setup>
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { getAnalysisLoadHistory } from '@/api/analysisLoadApi'
+import { getAnalysisLoadHistory, retryAnalysisLoad } from '@/api/analysisLoadApi'
 import { getAnalysisModelList } from '@/api/analysisModelApi'
 import { getExternalApiList } from '@/api/externalApi'
 import TablePagination from '@/components/TablePagination.vue'
+import { useAuthStore } from '@/stores/authStore'
+import { useToastStore } from '@/stores/toastStore'
 
 // 화면 상태
 const route = useRoute()
 const router = useRouter()
+const authStore = useAuthStore()
+const toastStore = useToastStore()
 
 const historyList = ref([])
 const selectedHistoryId = ref(null)
 const isLoading = ref(false)
+
+// 재적재를 요청 중인 적재 작업 ID
+const retryingLoadSourceId = ref(null)
+
+// 펼친 실패 건의 재적재 등록 오류. 조치 방법을 읽을 수 있도록 알림창 대신 실패 사유 칸에 표시한다.
+const retryErrorMessage = ref('')
 const errorMessage = ref('')
 
 // 검색조건 목록
@@ -97,6 +107,7 @@ const fetchLoadHistoryList = async () => {
 
   isLoading.value = true
   errorMessage.value = ''
+  retryErrorMessage.value = ''
 
   try {
     const response = await getAnalysisLoadHistory(params)
@@ -191,6 +202,47 @@ const toggleHistoryDetail = async (analysisLoadSourceId) => {
   })
 }
 
+// 실패 건을 적재 모델의 현재 버전으로 다시 적재한다.
+const retryFailedLoad = async (history) => {
+  if (
+    !authStore.isAdmin ||
+    history.status !== 'FAILED' ||
+    history.reloadedYn === 'Y' ||
+    retryingLoadSourceId.value !== null
+  ) {
+    return
+  }
+
+  const question =
+    history.modelVersionNo === history.currentModelVersionNo
+      ? `적재 모델이 실패했을 때와 같은 v${history.modelVersionNo}입니다. 그대로 다시 적재하시겠습니까?`
+      : `적재 모델 v${history.modelVersionNo} 실패 건을 v${history.currentModelVersionNo}로 다시 적재하시겠습니까?`
+
+  if (!confirm(`${question}\n수집과 가공은 다시 하지 않고 저장된 가공 결과를 사용합니다.`)) {
+    return
+  }
+
+  let failureMessage = ''
+  retryingLoadSourceId.value = history.analysisLoadSourceId
+  retryErrorMessage.value = ''
+
+  try {
+    await retryAnalysisLoad(history.analysisLoadSourceId)
+    toastStore.success('재적재 등록', '적재 작업을 대기 상태로 등록했습니다.')
+  } catch (error) {
+    const message = error.response?.data
+
+    failureMessage =
+      typeof message === 'string' && message.trim()
+        ? message
+        : '재적재 작업을 등록하지 못했습니다.\n잠시 후 다시 시도하세요.'
+  } finally {
+    await fetchLoadHistoryList()
+    retryErrorMessage.value = failureMessage
+    retryingLoadSourceId.value = null
+  }
+}
+
 // 화면 표시용 변환
 const getLoadMode = (loadMode) => {
   if (loadMode === 'AUTO') {
@@ -254,6 +306,7 @@ watch(
     const id = Number(selectedLoadSourceId)
 
     selectedHistoryId.value = Number.isSafeInteger(id) && id > 0 ? id : null
+    retryErrorMessage.value = ''
   },
   { immediate: true },
 )
@@ -517,10 +570,43 @@ onUnmounted(() => {
             >
               <td colspan="9" class="bg-gray-50 p-4">
                 <div class="rounded-md border border-red-200 bg-red-50 p-3">
-                  <div class="mb-1 text-sm font-semibold text-red-700">적재 실패 사유</div>
+                  <!-- 안내 문구가 나타나도 버튼이 움직이지 않도록 실패 사유와 버튼만 한 줄에 둔다. -->
+                  <div class="flex flex-wrap items-center justify-between gap-3">
+                    <div class="min-w-0 flex-1">
+                      <div class="mb-1 text-sm font-semibold text-red-700">적재 실패 사유</div>
 
-                  <div class="whitespace-pre-wrap break-all text-sm text-red-700">
-                    {{ history.errorMessage || '기록된 실패 사유가 없습니다.' }}
+                      <div class="whitespace-pre-wrap break-all text-sm text-red-700">
+                        {{ history.errorMessage || '기록된 실패 사유가 없습니다.' }}
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      :disabled="
+                        !authStore.isAdmin ||
+                        retryingLoadSourceId !== null ||
+                        history.reloadedYn === 'Y'
+                      "
+                      class="shrink-0 rounded-md border border-red-200 bg-white px-3 py-1.5 text-xs font-medium text-red-700 hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-50"
+                      @click="retryFailedLoad(history)"
+                    >
+                      {{
+                        retryingLoadSourceId === history.analysisLoadSourceId
+                          ? '요청 중…'
+                          : '재적재'
+                      }}
+                    </button>
+                  </div>
+
+                  <div v-if="history.reloadedYn === 'Y'" class="mt-1 text-sm text-red-900">
+                    이미 다시 적재한 건입니다. 같은 Raw Data ID의 다른 적재 작업을 확인하세요.
+                  </div>
+                  <div
+                    v-else-if="retryErrorMessage"
+                    role="alert"
+                    class="mt-3 whitespace-pre-line border-t border-red-200 pt-3 text-sm font-medium text-red-900"
+                  >
+                    {{ retryErrorMessage }}
                   </div>
                 </div>
               </td>

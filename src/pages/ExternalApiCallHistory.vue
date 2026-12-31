@@ -976,53 +976,57 @@ onUnmounted(() => {
               <td colspan="11" class="bg-gray-50 p-4">
                 <div
                   v-if="history.status === 'FAILED'"
-                  class="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-md border border-red-200 bg-red-50 p-3"
+                  class="mb-4 rounded-md border border-red-200 bg-red-50 p-3"
                 >
-                  <div class="min-w-0 flex-1">
-                    <div class="mb-1 text-sm font-semibold text-red-700">실행 실패 사유</div>
+                  <!-- 안내 문구가 나타나도 버튼이 움직이지 않도록 실패 사유와 버튼만 한 줄에 둔다. -->
+                  <div class="flex flex-wrap items-center justify-between gap-3">
+                    <div class="min-w-0 flex-1">
+                      <div class="mb-1 text-sm font-semibold text-red-700">실행 실패 사유</div>
 
-                    <div class="break-all text-sm text-red-700">
-                      {{ history.errorMessage || '기록된 실패 사유가 없습니다.' }}
+                      <div class="break-all text-sm text-red-700">
+                        {{ history.errorMessage || '기록된 실패 사유가 없습니다.' }}
+                      </div>
                     </div>
 
-                    <!-- 이어서 실행할 시작 지점 또는 이미 재처리했다는 안내를 표시한다. -->
-                    <div v-if="isAlreadyReprocessed" class="mt-1 text-sm text-red-900">
-                      이미 재처리한 실행입니다. 가장 최근 재처리 실행에서 다시 시도하세요.
-                    </div>
-                    <div v-else-if="canResume" class="mt-1 text-sm text-red-900">
-                      전체 {{ resumePoint.totalCombinationCount }}개 조합 중
-                      {{ resumeStartLabel }}부터 이어서 실행할 수 있습니다. (남은 조합
-                      {{ resumePoint.remainingCombinationCount }}개)
+                    <div v-if="history.executionId" class="flex shrink-0 items-center gap-2">
+                      <!-- 늦게 나타나는 이어서 실행 버튼이 처음부터 재실행 버튼을 밀지 않도록 왼쪽에 둔다. -->
+                      <button
+                        v-if="canResume"
+                        type="button"
+                        :disabled="authStore.isGuest || isReprocessing"
+                        class="rounded-md bg-gray-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-gray-700 disabled:cursor-not-allowed disabled:opacity-50"
+                        @click="resumeHistory(history)"
+                      >
+                        {{
+                          resumingExecutionId === history.executionId
+                            ? '요청 중…'
+                            : `이어서 실행 (${resumePoint.remainingCombinationCount}개 조합)`
+                        }}
+                      </button>
+
+                      <button
+                        type="button"
+                        :disabled="authStore.isGuest || isReprocessing || isAlreadyReprocessed"
+                        class="rounded-md border border-red-200 bg-white px-3 py-1.5 text-xs font-medium text-red-700 hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-50"
+                        @click="restartHistory(history)"
+                      >
+                        {{
+                          restartingExecutionId === history.executionId
+                            ? '요청 중…'
+                            : '처음부터 재실행'
+                        }}
+                      </button>
                     </div>
                   </div>
 
-                  <div v-if="history.executionId" class="flex shrink-0 items-center gap-2">
-                    <button
-                      type="button"
-                      :disabled="authStore.isGuest || isReprocessing || isAlreadyReprocessed"
-                      class="rounded-md border border-red-200 bg-white px-3 py-1.5 text-xs font-medium text-red-700 hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-50"
-                      @click="restartHistory(history)"
-                    >
-                      {{
-                        restartingExecutionId === history.executionId
-                          ? '요청 중…'
-                          : '처음부터 재실행'
-                      }}
-                    </button>
-
-                    <button
-                      v-if="canResume"
-                      type="button"
-                      :disabled="authStore.isGuest || isReprocessing"
-                      class="rounded-md bg-gray-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-gray-700 disabled:cursor-not-allowed disabled:opacity-50"
-                      @click="resumeHistory(history)"
-                    >
-                      {{
-                        resumingExecutionId === history.executionId
-                          ? '요청 중…'
-                          : `이어서 실행 (${resumePoint.remainingCombinationCount}개 조합)`
-                      }}
-                    </button>
+                  <!-- 이어서 실행할 시작 지점 또는 이미 재처리했다는 안내를 표시한다. -->
+                  <div v-if="isAlreadyReprocessed" class="mt-1 text-sm text-red-900">
+                    이미 재처리한 실행입니다. 가장 최근 재처리 실행에서 다시 시도하세요.
+                  </div>
+                  <div v-else-if="canResume" class="mt-1 text-sm text-red-900">
+                    전체 {{ resumePoint.totalCombinationCount }}개 조합 중
+                    {{ resumeStartLabel }}부터 이어서 실행할 수 있습니다. (남은 조합
+                    {{ resumePoint.remainingCombinationCount }}개)
                   </div>
                 </div>
 
