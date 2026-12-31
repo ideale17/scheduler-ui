@@ -12,7 +12,7 @@ export const createAnalysisLoadSources = (requestData) => {
   return http.post('/analysis-load/add', requestData)
 }
 
-// 실패한 적재 작업을 적재 모델의 현재 버전으로 재적재
+// 실패한 적재 작업을 저장된 가공 결과로 재적재
 export const retryAnalysisLoad = (analysisLoadSourceId) => {
   return http.post('/analysis-load/retry', null, {
     params: { analysisLoadSourceId },
