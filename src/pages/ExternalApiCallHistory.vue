@@ -989,19 +989,7 @@ onUnmounted(() => {
                     </div>
 
                     <div v-if="history.executionId" class="flex shrink-0 items-center gap-2">
-                      <button
-                        type="button"
-                        :disabled="authStore.isGuest || isReprocessing || isAlreadyReprocessed"
-                        class="rounded-md border border-red-200 bg-white px-3 py-1.5 text-xs font-medium text-red-700 hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-50"
-                        @click="restartHistory(history)"
-                      >
-                        {{
-                          restartingExecutionId === history.executionId
-                            ? '요청 중…'
-                            : '처음부터 재실행'
-                        }}
-                      </button>
-
+                      <!-- 늦게 나타나는 이어서 실행 버튼이 처음부터 재실행 버튼을 밀지 않도록 왼쪽에 둔다. -->
                       <button
                         v-if="canResume"
                         type="button"
@@ -1013,6 +1001,19 @@ onUnmounted(() => {
                           resumingExecutionId === history.executionId
                             ? '요청 중…'
                             : `이어서 실행 (${resumePoint.remainingCombinationCount}개 조합)`
+                        }}
+                      </button>
+
+                      <button
+                        type="button"
+                        :disabled="authStore.isGuest || isReprocessing || isAlreadyReprocessed"
+                        class="rounded-md border border-red-200 bg-white px-3 py-1.5 text-xs font-medium text-red-700 hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-50"
+                        @click="restartHistory(history)"
+                      >
+                        {{
+                          restartingExecutionId === history.executionId
+                            ? '요청 중…'
+                            : '처음부터 재실행'
                         }}
                       </button>
                     </div>
