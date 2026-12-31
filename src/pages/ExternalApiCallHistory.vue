@@ -976,7 +976,7 @@ onUnmounted(() => {
               <td colspan="11" class="bg-gray-50 p-4">
                 <div
                   v-if="history.status === 'FAILED'"
-                  class="mb-4 flex flex-wrap items-start justify-between gap-3 rounded-md border border-red-200 bg-red-50 p-3"
+                  class="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-md border border-red-200 bg-red-50 p-3"
                 >
                   <div class="min-w-0 flex-1">
                     <div class="mb-1 text-sm font-semibold text-red-700">실행 실패 사유</div>

@@ -546,7 +546,7 @@ onUnmounted(() => {
             <tr v-if="item.status === 'FAILED' && expandedTaskId === item.transformTaskId">
               <td colspan="9" class="bg-gray-50 p-4">
                 <div
-                  class="flex flex-wrap items-start justify-between gap-3 rounded-md border border-red-200 bg-red-50 p-3"
+                  class="flex flex-wrap items-center justify-between gap-3 rounded-md border border-red-200 bg-red-50 p-3"
                 >
                   <div class="min-w-0 flex-1">
                     <div class="mb-1 text-sm font-semibold text-red-700">가공 실패 사유</div>
