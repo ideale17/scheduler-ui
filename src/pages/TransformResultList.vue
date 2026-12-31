@@ -4,10 +4,15 @@ import { useRoute, useRouter } from 'vue-router'
 import { getTransformResultList } from '@/api/transformResultApi'
 import { getExternalApiList } from '@/api/externalApi'
 import { getTransformRuleList } from '@/api/transformRuleApi'
+import { retryTransformTask } from '@/api/transformTaskApi'
 import TablePagination from '@/components/TablePagination.vue'
+import { useAuthStore } from '@/stores/authStore'
+import { useToastStore } from '@/stores/toastStore'
 
 const route = useRoute()
 const router = useRouter()
+const authStore = useAuthStore()
+const toastStore = useToastStore()
 
 // 1. 화면 상태
 const transformResultList = ref([])
@@ -31,6 +36,9 @@ const requestTypeLabels = {
 
 // 실패 사유 상세를 펼친 가공 작업 ID
 const expandedTaskId = ref(null)
+
+// 재가공을 요청 중인 가공 작업 ID
+const retryingTaskId = ref(null)
 
 const searchCondition = ref({
   externalApiId: '',
@@ -223,6 +231,48 @@ const goTransformResultDetail = (transformResultId) => {
 // 실패 사유 상세 펼침
 const toggleErrorMessage = (transformTaskId) => {
   expandedTaskId.value = expandedTaskId.value === transformTaskId ? null : transformTaskId
+}
+
+// 실패 건을 가공 규칙의 현재 버전으로 다시 가공한다.
+const retryFailedTask = async (item) => {
+  if (
+    !authStore.isAdmin ||
+    item.status !== 'FAILED' ||
+    item.reprocessedYn === 'Y' ||
+    retryingTaskId.value !== null
+  ) {
+    return
+  }
+
+  const question =
+    item.versionNo === item.currentVersionNo
+      ? `가공 규칙이 실패했을 때와 같은 v${item.versionNo}입니다. 그대로 다시 가공하시겠습니까?`
+      : `v${item.versionNo} 실패 건을 v${item.currentVersionNo}로 다시 가공하시겠습니까?`
+
+  if (!confirm(`${question}\n수집은 다시 하지 않고 저장된 원본을 사용합니다.`)) {
+    return
+  }
+
+  retryingTaskId.value = item.transformTaskId
+
+  try {
+    await retryTransformTask(item.transformTaskId)
+    toastStore.success('재가공 등록', '가공 작업을 대기 상태로 등록했습니다.')
+  } catch (error) {
+    const message = error.response?.data
+
+    toastStore.error(
+      '재가공 등록 실패',
+      typeof message === 'string' && message.trim()
+        ? message
+        : '재가공 작업을 등록하지 못했습니다.',
+    )
+  } finally {
+    // 목록을 갱신한 뒤 보고 있던 실패 사유를 다시 펼친다.
+    await fetchTransformResultList()
+    expandedTaskId.value = item.transformTaskId
+    retryingTaskId.value = null
+  }
 }
 
 // 상태 표시
@@ -489,12 +539,32 @@ onUnmounted(() => {
             <!-- 실패 사유 상세 -->
             <tr v-if="item.status === 'FAILED' && expandedTaskId === item.transformTaskId">
               <td colspan="9" class="bg-gray-50 p-4">
-                <div class="rounded-md border border-red-200 bg-red-50 p-3">
-                  <div class="mb-1 text-sm font-semibold text-red-700">가공 실패 사유</div>
+                <div
+                  class="flex flex-wrap items-start justify-between gap-3 rounded-md border border-red-200 bg-red-50 p-3"
+                >
+                  <div class="min-w-0 flex-1">
+                    <div class="mb-1 text-sm font-semibold text-red-700">가공 실패 사유</div>
 
-                  <div class="whitespace-pre-wrap break-all text-sm text-red-700">
-                    {{ item.errorMessage || '기록된 실패 사유가 없습니다.' }}
+                    <div class="whitespace-pre-wrap break-all text-sm text-red-700">
+                      {{ item.errorMessage || '기록된 실패 사유가 없습니다.' }}
+                    </div>
+
+                    <div v-if="item.reprocessedYn === 'Y'" class="mt-1 text-sm text-red-900">
+                      이미 재가공한 건입니다. 현재 규칙 버전(v{{ item.currentVersionNo }})의 작업을
+                      확인하세요.
+                    </div>
                   </div>
+
+                  <button
+                    type="button"
+                    :disabled="
+                      !authStore.isAdmin || retryingTaskId !== null || item.reprocessedYn === 'Y'
+                    "
+                    class="shrink-0 rounded-md border border-red-200 bg-white px-3 py-1.5 text-xs font-medium text-red-700 hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-50"
+                    @click="retryFailedTask(item)"
+                  >
+                    {{ retryingTaskId === item.transformTaskId ? '요청 중…' : '재가공' }}
+                  </button>
                 </div>
               </td>
             </tr>
