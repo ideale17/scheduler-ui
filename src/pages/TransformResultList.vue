@@ -40,6 +40,9 @@ const expandedTaskId = ref(null)
 // 재가공을 요청 중인 가공 작업 ID
 const retryingTaskId = ref(null)
 
+// 펼친 실패 건의 재가공 등록 오류. 조치 방법을 읽을 수 있도록 알림창 대신 실패 사유 칸에 표시한다.
+const retryErrorMessage = ref('')
+
 const searchCondition = ref({
   externalApiId: '',
   transformRuleId: '',
@@ -119,6 +122,7 @@ const fetchTransformResultList = async () => {
   isLoading.value = true
   errorMessage.value = ''
   expandedTaskId.value = null
+  retryErrorMessage.value = ''
 
   try {
     const response = await getTransformResultList(params)
@@ -231,6 +235,7 @@ const goTransformResultDetail = (transformResultId) => {
 // 실패 사유 상세 펼침
 const toggleErrorMessage = (transformTaskId) => {
   expandedTaskId.value = expandedTaskId.value === transformTaskId ? null : transformTaskId
+  retryErrorMessage.value = ''
 }
 
 // 실패 건을 가공 규칙의 현재 버전으로 다시 가공한다.
@@ -253,7 +258,9 @@ const retryFailedTask = async (item) => {
     return
   }
 
+  let failureMessage = ''
   retryingTaskId.value = item.transformTaskId
+  retryErrorMessage.value = ''
 
   try {
     await retryTransformTask(item.transformTaskId)
@@ -261,16 +268,15 @@ const retryFailedTask = async (item) => {
   } catch (error) {
     const message = error.response?.data
 
-    toastStore.error(
-      '재가공 등록 실패',
+    failureMessage =
       typeof message === 'string' && message.trim()
         ? message
-        : '재가공 작업을 등록하지 못했습니다.',
-    )
+        : '재가공 작업을 등록하지 못했습니다.\n잠시 후 다시 시도하세요.'
   } finally {
     // 목록을 갱신한 뒤 보고 있던 실패 사유를 다시 펼친다.
     await fetchTransformResultList()
     expandedTaskId.value = item.transformTaskId
+    retryErrorMessage.value = failureMessage
     retryingTaskId.value = null
   }
 }
@@ -552,6 +558,13 @@ onUnmounted(() => {
                     <div v-if="item.reprocessedYn === 'Y'" class="mt-1 text-sm text-red-900">
                       이미 재가공한 건입니다. 현재 규칙 버전(v{{ item.currentVersionNo }})의 작업을
                       확인하세요.
+                    </div>
+                    <div
+                      v-else-if="retryErrorMessage"
+                      role="alert"
+                      class="mt-3 whitespace-pre-line border-t border-red-200 pt-3 text-sm font-medium text-red-900"
+                    >
+                      {{ retryErrorMessage }}
                     </div>
                   </div>
 
