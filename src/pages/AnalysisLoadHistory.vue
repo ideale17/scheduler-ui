@@ -569,42 +569,45 @@ onUnmounted(() => {
               "
             >
               <td colspan="9" class="bg-gray-50 p-4">
-                <div
-                  class="flex flex-wrap items-center justify-between gap-3 rounded-md border border-red-200 bg-red-50 p-3"
-                >
-                  <div class="min-w-0 flex-1">
-                    <div class="mb-1 text-sm font-semibold text-red-700">적재 실패 사유</div>
+                <div class="rounded-md border border-red-200 bg-red-50 p-3">
+                  <!-- 안내 문구가 나타나도 버튼이 움직이지 않도록 실패 사유와 버튼만 한 줄에 둔다. -->
+                  <div class="flex flex-wrap items-center justify-between gap-3">
+                    <div class="min-w-0 flex-1">
+                      <div class="mb-1 text-sm font-semibold text-red-700">적재 실패 사유</div>
 
-                    <div class="whitespace-pre-wrap break-all text-sm text-red-700">
-                      {{ history.errorMessage || '기록된 실패 사유가 없습니다.' }}
+                      <div class="whitespace-pre-wrap break-all text-sm text-red-700">
+                        {{ history.errorMessage || '기록된 실패 사유가 없습니다.' }}
+                      </div>
                     </div>
 
-                    <div v-if="history.reloadedYn === 'Y'" class="mt-1 text-sm text-red-900">
-                      이미 다시 적재한 건입니다. 같은 Raw Data ID의 다른 적재 작업을 확인하세요.
-                    </div>
-                    <div
-                      v-else-if="retryErrorMessage"
-                      role="alert"
-                      class="mt-3 whitespace-pre-line border-t border-red-200 pt-3 text-sm font-medium text-red-900"
+                    <button
+                      type="button"
+                      :disabled="
+                        !authStore.isAdmin ||
+                        retryingLoadSourceId !== null ||
+                        history.reloadedYn === 'Y'
+                      "
+                      class="shrink-0 rounded-md border border-red-200 bg-white px-3 py-1.5 text-xs font-medium text-red-700 hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-50"
+                      @click="retryFailedLoad(history)"
                     >
-                      {{ retryErrorMessage }}
-                    </div>
+                      {{
+                        retryingLoadSourceId === history.analysisLoadSourceId
+                          ? '요청 중…'
+                          : '재적재'
+                      }}
+                    </button>
                   </div>
 
-                  <button
-                    type="button"
-                    :disabled="
-                      !authStore.isAdmin ||
-                      retryingLoadSourceId !== null ||
-                      history.reloadedYn === 'Y'
-                    "
-                    class="shrink-0 rounded-md border border-red-200 bg-white px-3 py-1.5 text-xs font-medium text-red-700 hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-50"
-                    @click="retryFailedLoad(history)"
+                  <div v-if="history.reloadedYn === 'Y'" class="mt-1 text-sm text-red-900">
+                    이미 다시 적재한 건입니다. 같은 Raw Data ID의 다른 적재 작업을 확인하세요.
+                  </div>
+                  <div
+                    v-else-if="retryErrorMessage"
+                    role="alert"
+                    class="mt-3 whitespace-pre-line border-t border-red-200 pt-3 text-sm font-medium text-red-900"
                   >
-                    {{
-                      retryingLoadSourceId === history.analysisLoadSourceId ? '요청 중…' : '재적재'
-                    }}
-                  </button>
+                    {{ retryErrorMessage }}
+                  </div>
                 </div>
               </td>
             </tr>
