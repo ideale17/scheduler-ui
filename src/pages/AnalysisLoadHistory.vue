@@ -202,7 +202,7 @@ const toggleHistoryDetail = async (analysisLoadSourceId) => {
   })
 }
 
-// 실패 건을 적재 모델의 현재 버전으로 다시 적재한다.
+// 실패 건을 다시 적재한다. 사용할 적재 모델 버전은 서버가 정한 값(retryModelVersionNo)을 표시한다.
 const retryFailedLoad = async (history) => {
   if (
     !authStore.isAdmin ||
@@ -213,12 +213,16 @@ const retryFailedLoad = async (history) => {
     return
   }
 
-  const question =
-    history.modelVersionNo === history.currentModelVersionNo
-      ? `적재 모델이 실패했을 때와 같은 v${history.modelVersionNo}입니다. 그대로 다시 적재하시겠습니까?`
-      : `적재 모델 v${history.modelVersionNo} 실패 건을 v${history.currentModelVersionNo}로 다시 적재하시겠습니까?`
+  const { modelVersionNo, currentModelVersionNo, retryModelVersionNo } = history
+  let reason = '실패했을 때와 같은 버전입니다.'
 
-  if (!confirm(`${question}\n수집과 가공은 다시 하지 않고 저장된 가공 결과를 사용합니다.`)) {
+  if (retryModelVersionNo !== modelVersionNo) {
+    reason = `실패했을 때는 v${modelVersionNo}이었고, 최신 버전으로 적재합니다.`
+  } else if (currentModelVersionNo !== modelVersionNo) {
+    reason = `최신 v${currentModelVersionNo}는 가공 규칙 버전이 달라 이 건에 쓸 수 없습니다.`
+  }
+
+  if (!confirm(`적재 모델 v${retryModelVersionNo}로 다시 적재하시겠습니까?\n${reason}`)) {
     return
   }
 
