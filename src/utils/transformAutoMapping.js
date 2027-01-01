@@ -14,6 +14,8 @@
 
 const INTEGER_PATTERN = /^-?(0|[1-9]\d*)$/
 const DECIMAL_PATTERN = /^-?(0|[1-9]\d*)\.\d+$/
+// 세 자리마다 쉼표가 있는 숫자 (예: 82,000)
+const GROUPED_NUMBER_PATTERN = /^-?[1-9]\d{0,2}(,\d{3})+(\.\d+)?$/
 
 /**
  * 일반 객체인지 확인한다. 배열과 null은 객체로 보지 않는다.
@@ -137,6 +139,7 @@ const flattenObject = (object, parentPath = '') =>
 /**
  * 샘플 값으로 데이터 타입을 추정한다.
  * 0으로 시작하는 숫자(예: 지역 코드 01)는 앞자리 0이 사라지지 않도록 문자열로 둔다.
+ * 세 자리마다 쉼표가 있는 숫자(예: 82,000)는 백엔드가 쉼표를 제거하므로 숫자로 추정한다.
  *
  * @param {*} value 샘플 값 (JSON 값 또는 XML 요소의 문자열)
  * @returns {'STRING'|'INTEGER'|'DECIMAL'|'BOOLEAN'} 추정한 데이터 타입
@@ -154,7 +157,8 @@ const guessDataType = (value) => {
     return 'STRING'
   }
 
-  const text = value.trim()
+  const trimmed = value.trim()
+  const text = GROUPED_NUMBER_PATTERN.test(trimmed) ? trimmed.replaceAll(',', '') : trimmed
 
   if (INTEGER_PATTERN.test(text) && Number.isSafeInteger(Number(text))) {
     return 'INTEGER'
