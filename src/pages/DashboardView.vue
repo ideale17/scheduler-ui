@@ -1,16 +1,10 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
 import { getDashboardInfo } from '@/api/dashboardApi'
-import { getExternalApiList } from '@/api/externalApi'
 
 const dashboard = ref(null)
 const isLoading = ref(false)
 const errorMessage = ref('')
-const externalApis = ref([])
-const selectedExternalApiId = ref('')
-const appliedExternalApiId = ref('')
-const isApiListLoading = ref(false)
-const apiListError = ref('')
 
 const pipelineCards = [
   {
@@ -62,24 +56,22 @@ const numberFormat = new Intl.NumberFormat('ko-KR')
 const formatCount = (value) => (value == null ? '—' : numberFormat.format(value))
 const formatDateTime = (value) => (value ? value.replace('T', ' ').substring(0, 19) : '—')
 
-const pipelineSummary = computed(() =>
-  appliedExternalApiId.value === selectedExternalApiId.value
-    ? dashboard.value?.pipelineSummary
-    : null,
-)
+const pipelineSummary = computed(() => dashboard.value?.pipelineSummary)
 
 const pipelinePeriod = computed(() => {
-  const queriedDate = dashboard.value?.queriedAt?.substring(0, 10)
-  return queriedDate ? `오늘 ${queriedDate} 00:00 ~ 현재` : ''
+  const queriedAt = dashboard.value?.queriedAt
+  if (!queriedAt) return ''
+
+  const [date, time] = formatDateTime(queriedAt).split(' ')
+  return `오늘 ${date} 00:00 ~ ${time}`
 })
 
-// 오늘 처리된 이력을 선택한 API 조건으로 조회한다. 상태가 없으면 전체 상태를 조회한다.
+// 오늘 처리된 이력을 조회한다. 상태가 없으면 전체 상태를 조회한다.
 const getDailyLink = (path, status) => {
   const queriedDate = dashboard.value?.queriedAt?.substring(0, 10)
   return {
     path,
     query: {
-      externalApiId: appliedExternalApiId.value || undefined,
       status,
       startDate: queriedDate,
       endDate: queriedDate,
@@ -90,14 +82,12 @@ const getDailyLink = (path, status) => {
 const fetchDashboardInfo = async () => {
   if (isLoading.value) return
 
-  const externalApiId = selectedExternalApiId.value
   isLoading.value = true
   errorMessage.value = ''
 
   try {
-    const { data } = await getDashboardInfo(externalApiId || undefined)
+    const { data } = await getDashboardInfo()
     dashboard.value = data ?? null
-    appliedExternalApiId.value = externalApiId
   } catch (error) {
     console.error('Dashboard 정보 조회 실패:', error)
     errorMessage.value = '대시보드 정보를 불러오지 못했습니다.'
@@ -106,52 +96,13 @@ const fetchDashboardInfo = async () => {
   }
 }
 
-const fetchExternalApis = async () => {
-  isApiListLoading.value = true
-  apiListError.value = ''
-
-  try {
-    const { data } = await getExternalApiList()
-    externalApis.value = Array.isArray(data) ? data : []
-  } catch (error) {
-    console.error('External API 목록 조회 실패:', error)
-    apiListError.value = 'API 목록을 불러오지 못했습니다.'
-  } finally {
-    isApiListLoading.value = false
-  }
-}
-
-const refreshDashboard = () => {
-  if (apiListError.value) fetchExternalApis()
-  fetchDashboardInfo()
-}
-
 onMounted(() => {
-  fetchExternalApis()
   fetchDashboardInfo()
 })
 </script>
 
 <template>
   <div class="min-w-0 space-y-4">
-    <div class="flex flex-wrap items-center justify-between gap-4 rounded border bg-white p-5">
-      <div>
-        <h3 class="text-lg font-semibold">운영 Dashboard</h3>
-        <p v-if="dashboard?.queriedAt" class="mt-1 text-sm text-gray-500">
-          마지막 조회 {{ formatDateTime(dashboard.queriedAt) }}
-        </p>
-      </div>
-
-      <button
-        type="button"
-        class="rounded bg-gray-900 px-3 py-2 text-sm text-white hover:bg-gray-700 disabled:opacity-50"
-        :disabled="isLoading"
-        @click="refreshDashboard"
-      >
-        {{ isLoading ? '조회 중...' : '새로고침' }}
-      </button>
-    </div>
-
     <p
       v-if="errorMessage"
       role="alert"
@@ -161,32 +112,37 @@ onMounted(() => {
     </p>
 
     <section class="rounded border bg-white p-5">
-      <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+      <div class="mb-4 flex items-center justify-between gap-3">
         <div>
           <h4 class="font-semibold">데이터 처리 현황</h4>
           <p v-if="pipelineSummary && pipelinePeriod" class="mt-1 text-sm text-gray-500">
             {{ pipelinePeriod }}
           </p>
         </div>
-        <select
-          v-model="selectedExternalApiId"
-          aria-label="데이터 처리 현황 API"
-          :disabled="isLoading || isApiListLoading"
-          class="w-full max-w-64 rounded border border-gray-300 bg-white px-3 py-2 text-sm disabled:opacity-50 sm:w-auto"
-          @change="fetchDashboardInfo"
+        <button
+          type="button"
+          aria-label="대시보드 새로고침"
+          title="대시보드 새로고침"
+          class="shrink-0 rounded border border-gray-300 bg-white p-2 text-gray-600 hover:bg-gray-50 disabled:opacity-50"
+          :disabled="isLoading"
+          @click="fetchDashboardInfo"
         >
-          <option value="">전체 API</option>
-          <option
-            v-for="api in externalApis"
-            :key="api.externalApiId"
-            :value="String(api.externalApiId)"
+          <svg
+            class="h-5 w-5"
+            :class="{ 'animate-spin': isLoading }"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
           >
-            {{ api.apiName }}
-          </option>
-        </select>
+            <path d="M21 12a9 9 0 1 1-2.64-6.36L21 8" />
+            <path d="M21 3v5h-5" />
+          </svg>
+        </button>
       </div>
-
-      <p v-if="apiListError" role="alert" class="mb-4 text-sm text-red-700">{{ apiListError }}</p>
 
       <div
         v-if="pipelineSummary"
