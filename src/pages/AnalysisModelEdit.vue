@@ -47,6 +47,9 @@ const rules = ref([])
 const versions = ref([])
 const sourceFields = ref([])
 
+// 출력 필드명별 데이터 타입 (예: { cdealDay: 'DATE' })
+const sourceFieldTypes = ref({})
+
 const selectedRuleId = ref('')
 const selectedVersionId = ref('')
 
@@ -82,6 +85,77 @@ const selectedMappings = computed(() =>
 
 // 필수 DB 컬럼 수
 const requiredCount = computed(() => mappings.value.filter((field) => field.required).length)
+
+// 선택한 가공 규칙 버전 번호
+const selectedVersionNo = computed(
+  () =>
+    versions.value.find(
+      (version) => version.transformRuleVersionId === Number(selectedVersionId.value),
+    )?.versionNo,
+)
+
+// 직접 선택하거나 해제할 수 있는 컬럼 (필수 컬럼과 자동 입력 컬럼 제외)
+const selectableMappings = computed(() =>
+  mappings.value.filter((field) => !field.required && !field.systemManaged),
+)
+
+const isAllSelected = computed(
+  () =>
+    selectableMappings.value.length > 0 &&
+    selectableMappings.value.every((field) => field.selected),
+)
+
+const isPartiallySelected = computed(
+  () => !isAllSelected.value && selectableMappings.value.some((field) => field.selected),
+)
+
+/**
+ * 기존에 연결한 필드가 선택한 가공 규칙 버전에 없는지 확인한다.
+ *
+ * @param {Object} field 컬럼 매핑
+ * @returns {boolean} 다시 연결해야 하면 true
+ */
+const isSourceMissing = (field) =>
+  field.selected && !field.sourceField && Boolean(field.missingSource)
+
+/**
+ * 가공에서 이미 날짜로 변환한 값을 적재에서 다른 형식으로 다시 읽는지 확인한다.
+ *
+ * DATE 타입의 가공 결과는 항상 yyyy-MM-dd이므로 다른 형식으로 읽으면 적재가 실패한다.
+ *
+ * @param {Object} field 컬럼 매핑
+ * @returns {boolean} 변환 방식을 바꿔야 하면 true
+ */
+const isDateConvertedTwice = (field) =>
+  field.selected &&
+  field.convertType === 'DATE_PARSE' &&
+  sourceFieldTypes.value[field.sourceField] === 'DATE' &&
+  normalize(field.convertFormat) !== 'yyyy-MM-dd'
+
+// 저장 전에 확인해야 하는 컬럼명 목록
+const columnsToCheck = computed(() =>
+  mappings.value
+    .filter((field) => isSourceMissing(field) || isDateConvertedTwice(field))
+    .map((field) => field.targetColumn),
+)
+
+/**
+ * 매핑 행의 배경색을 반환한다.
+ *
+ * @param {Object} field 컬럼 매핑
+ * @returns {string} 행에 적용할 클래스
+ */
+const getRowClass = (field) => {
+  if (field.systemManaged) {
+    return 'bg-gray-50 text-gray-400'
+  }
+
+  if (isSourceMissing(field)) {
+    return 'bg-red-50'
+  }
+
+  return isDateConvertedTwice(field) ? 'bg-amber-50' : 'hover:bg-gray-50/60'
+}
 
 // 수정 버튼 활성화 여부
 const canSave = computed(
@@ -131,6 +205,10 @@ const createMapping = (column) => {
     systemManaged,
     selected: required,
     sourceField: '',
+
+    // 선택한 가공 규칙 버전에 없어서 연결이 끊긴 기존 필드명
+    missingSource: '',
+
     convertType: 'DIRECT',
     convertFormat: '',
     requiredYn: required ? 'Y' : 'N',
@@ -179,6 +257,35 @@ const initializeMappings = (columns, savedFields) => {
 
       originalOrder: saved.sortOrder,
     }
+  })
+}
+
+/**
+ * 가공 규칙 버전의 출력 필드명과 데이터 타입을 설정한다.
+ *
+ * @param {Array} [fields] 가공 규칙 버전의 추출 필드 목록
+ */
+const setSourceFields = (fields) => {
+  const namedFields = (Array.isArray(fields) ? fields : []).filter((field) => field.targetName)
+
+  sourceFields.value = [...new Set(namedFields.map((field) => field.targetName))]
+  sourceFieldTypes.value = Object.fromEntries(
+    namedFields.map((field) => [field.targetName, field.dataType]),
+  )
+}
+
+/**
+ * 선택한 버전에 이름이 같은 필드가 있으면 매핑을 유지하고, 없으면 비운다.
+ *
+ * 비운 필드명은 missingSource에 남겨 두어 이전 버전으로 되돌리면 다시 연결한다.
+ */
+const keepMappings = () => {
+  mappings.value.forEach((field) => {
+    const source = field.sourceField || field.missingSource
+    const exists = sourceFields.value.includes(source)
+
+    field.sourceField = exists ? source : ''
+    field.missingSource = exists ? '' : source
   })
 }
 
@@ -267,9 +374,7 @@ const loadAnalysisModel = async () => {
 
     versions.value = Array.isArray(versionsResponse.data) ? versionsResponse.data : []
 
-    sourceFields.value = Array.isArray(sourceResponse.data?.fields)
-      ? [...new Set(sourceResponse.data.fields.map((field) => field.targetName).filter(Boolean))]
-      : []
+    setSourceFields(sourceResponse.data?.fields)
 
     // 6. 대상 컬럼과 기존 매핑 복원
     targetColumns.value = columns
@@ -322,6 +427,7 @@ const changeRule = async () => {
   // 이전 가공 규칙에서 선택했던 원본 필드를 초기화한다.
   mappings.value.forEach((field) => {
     field.sourceField = ''
+    field.missingSource = ''
   })
 
   if (!ruleId) {
@@ -353,7 +459,7 @@ const changeRule = async () => {
 }
 
 /**
- * 가공 규칙 버전 변경 시 해당 버전의 출력 필드를 조회한다.
+ * 가공 규칙 버전 변경 시 해당 버전의 출력 필드를 조회하고 기존 매핑을 유지한다.
  */
 const changeVersion = async () => {
   const requestId = ++sourcesRequestId
@@ -364,10 +470,6 @@ const changeVersion = async () => {
   sourceFields.value = []
   isLoadingSources.value = false
   errorMessage.value = ''
-
-  mappings.value.forEach((field) => {
-    field.sourceField = ''
-  })
 
   if (!ruleId || !versionId) {
     return
@@ -382,9 +484,8 @@ const changeVersion = async () => {
       return
     }
 
-    sourceFields.value = Array.isArray(response.data?.fields)
-      ? [...new Set(response.data.fields.map((field) => field.targetName).filter(Boolean))]
-      : []
+    setSourceFields(response.data?.fields)
+    keepMappings()
   } catch (error) {
     if (requestId !== sourcesRequestId) {
       return
@@ -410,11 +511,35 @@ const changeSelected = (field) => {
 
   if (!field.selected) {
     field.sourceField = ''
+    field.missingSource = ''
     field.convertType = 'DIRECT'
     field.convertFormat = ''
     field.requiredYn = 'N'
     field.unsupportedMapping = false
   }
+}
+
+/**
+ * 필수 컬럼을 제외한 모든 컬럼을 선택하거나 해제한다.
+ *
+ * 실수로 해제해도 다시 선택하면 돌아오도록 기존 매핑 값은 지우지 않는다.
+ *
+ * @param {boolean} selected 선택 여부
+ */
+const changeAllSelected = (selected) => {
+  selectableMappings.value.forEach((field) => {
+    field.selected = selected
+  })
+}
+
+/**
+ * 가공 결과 필드를 직접 선택하면 기존 매핑 안내를 지운다.
+ *
+ * @param {Object} field 컬럼 매핑
+ */
+const changeSourceField = (field) => {
+  field.missingSource = ''
+  field.unsupportedMapping = false
 }
 
 /**
@@ -490,6 +615,11 @@ const validateForm = () => {
 
     if (field.convertType === 'DATE_PARSE' && !normalize(field.convertFormat)) {
       errorMessage.value = `${field.targetColumn}의 날짜 형식을 입력해주세요.`
+      return false
+    }
+
+    if (isDateConvertedTwice(field)) {
+      errorMessage.value = `${field.targetColumn}의 변환 방식을 직접 매핑으로 바꿔주세요.`
       return false
     }
 
@@ -757,11 +887,26 @@ onMounted(loadAnalysisModel)
           </span>
         </div>
 
+        <p v-if="columnsToCheck.length > 0" class="mb-3 text-sm text-gray-700">
+          확인이 필요한 컬럼: {{ columnsToCheck.join(', ') }}
+        </p>
+
         <div class="overflow-x-auto rounded-md border border-gray-200">
           <table class="w-full min-w-[1000px] text-sm">
             <thead class="border-b border-gray-200 bg-gray-50">
               <tr>
-                <th class="px-3 py-3 text-center">선택</th>
+                <th class="px-3 py-3 text-center">
+                  <input
+                    type="checkbox"
+                    class="align-middle"
+                    aria-label="전체 선택"
+                    title="전체 선택"
+                    :checked="isAllSelected"
+                    :indeterminate="isPartiallySelected"
+                    :disabled="selectableMappings.length === 0 || isSaving"
+                    @change="changeAllSelected($event.target.checked)"
+                  />
+                </th>
                 <th class="px-3 py-3 text-left">대상 DB 컬럼</th>
                 <th class="px-3 py-3 text-left">데이터 타입</th>
                 <th class="px-3 py-3 text-left">가공 결과 필드</th>
@@ -771,11 +916,7 @@ onMounted(loadAnalysisModel)
             </thead>
 
             <tbody class="divide-y divide-gray-100">
-              <tr
-                v-for="field in mappings"
-                :key="field.targetColumn"
-                :class="field.systemManaged ? 'bg-gray-50 text-gray-400' : 'hover:bg-gray-50/60'"
-              >
+              <tr v-for="field in mappings" :key="field.targetColumn" :class="getRowClass(field)">
                 <!-- 컬럼 매핑 여부 -->
                 <td class="px-3 py-2 text-center">
                   <input
@@ -806,9 +947,9 @@ onMounted(loadAnalysisModel)
                 <td class="px-3 py-2">
                   <select
                     v-model="field.sourceField"
-                    :class="inputClass"
+                    :class="[inputClass, isSourceMissing(field) && '!border-red-400']"
                     :disabled="!field.selected || isLoadingSources || isSaving"
-                    @change="field.unsupportedMapping = false"
+                    @change="changeSourceField(field)"
                   >
                     <option value="">가공 결과 필드 선택</option>
 
@@ -827,6 +968,20 @@ onMounted(loadAnalysisModel)
                     :disabled="isSaving"
                   />
 
+                  <!-- 가공 규칙 버전 변경으로 확인이 필요한 매핑 안내 -->
+                  <p v-if="isSourceMissing(field)" class="mt-1 text-xs text-red-700">
+                    가공 규칙 v{{ selectedVersionNo }}에 {{ field.missingSource }} 필드가 없습니다.
+                    {{
+                      field.required
+                        ? '다시 선택해 주세요.'
+                        : '다시 선택하거나 체크를 해제해 주세요.'
+                    }}
+                  </p>
+
+                  <p v-if="isDateConvertedTwice(field)" class="mt-1 text-xs text-amber-800">
+                    가공에서 이미 날짜로 변환합니다. 직접 매핑으로 바꿔 주세요.
+                  </p>
+
                   <!-- 기존 복수 필드 매핑 경고 -->
                   <p
                     v-if="field.selected && field.unsupportedMapping"
@@ -842,7 +997,7 @@ onMounted(loadAnalysisModel)
                 <td class="px-3 py-2">
                   <select
                     v-model="field.convertType"
-                    :class="inputClass"
+                    :class="[inputClass, isDateConvertedTwice(field) && '!border-amber-500']"
                     :disabled="!field.selected || isSaving"
                     @change="changeConvertType(field)"
                   >
