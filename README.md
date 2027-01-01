@@ -1,6 +1,6 @@
-# Scheduler UI
+# Data Pipeline Manager UI
 
-Vue 3 기반의 Dynamic Scheduler 관리자 웹 애플리케이션입니다.
+Vue 3 기반의 Data Pipeline Manager 관리자 웹 애플리케이션입니다.
 
 Spring Boot와 Quartz 기반의 백엔드 REST API와 연동하여 동적 스케줄 관리, 외부 API 데이터 수집, JSON/XML 데이터 가공 및 AI 데이터 분석 기능을 웹 화면에서 사용할 수 있습니다.
 

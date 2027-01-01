@@ -186,10 +186,7 @@ const logout = async () => {
         to="/"
         class="flex h-16 items-center border-b border-gray-100 px-5 hover:bg-gray-50"
       >
-        <div>
-          <div class="text-base font-semibold text-gray-900">Scheduler</div>
-          <div class="mt-0.5 text-xs text-gray-500">Quartz Management</div>
-        </div>
+        <div class="text-base font-semibold text-gray-900">Data Pipeline Manager</div>
       </RouterLink>
 
       <!-- 메뉴 -->
