@@ -11,6 +11,7 @@ const router = useRouter()
 const authStore = useAuthStore()
 
 const historyList = ref([])
+const jobGroups = ref([])
 const selectedHistoryId = ref(null)
 const isLoading = ref(false)
 const errorMessage = ref('')
@@ -57,6 +58,15 @@ const totalPages = computed(() => {
   return Math.ceil(totalCount.value / pageSize.value)
 })
 
+// Job 관리에서 아직 실행 이력이 없는 그룹으로 이동해도 선택한 그룹을 표시한다.
+const jobGroupOptions = computed(() => {
+  const selectedGroup = searchCondition.value.jobGroup
+
+  return selectedGroup && !jobGroups.value.includes(selectedGroup)
+    ? [selectedGroup, ...jobGroups.value]
+    : jobGroups.value
+})
+
 // 4. URL 검색조건을 입력 폼에 복원한다.
 const applyRouteQuery = () => {
   searchCondition.value = {
@@ -91,6 +101,7 @@ const fetchJobHistoryList = async () => {
     historyList.value = Array.isArray(response.data.content) ? response.data.content : []
 
     totalCount.value = Number(response.data.totalCount || 0)
+    jobGroups.value = Array.isArray(response.data.jobGroups) ? response.data.jobGroups : []
   } catch (error) {
     if (currentRequestId !== requestId) {
       return
@@ -140,7 +151,7 @@ const searchJobHistory = async () => {
 
   await updateRouteQuery({
     jobName: searchCondition.value.jobName.trim() || undefined,
-    jobGroup: searchCondition.value.jobGroup.trim() || undefined,
+    jobGroup: searchCondition.value.jobGroup || undefined,
     status: searchCondition.value.status || undefined,
     startDate: searchCondition.value.startDate || undefined,
     endDate: searchCondition.value.endDate || undefined,
@@ -286,12 +297,15 @@ onUnmounted(() => {
         <div class="min-w-0 flex-[1_1_9rem]">
           <label class="mb-1 block text-sm font-medium text-gray-700">Job 그룹</label>
 
-          <input
+          <select
             v-model="searchCondition.jobGroup"
-            type="text"
             class="w-full rounded-md border border-gray-300 px-3 py-2 text-sm outline-none focus:border-gray-500"
-            placeholder="Job 그룹"
-          />
+          >
+            <option value="">전체</option>
+            <option v-for="jobGroup in jobGroupOptions" :key="jobGroup" :value="jobGroup">
+              {{ jobGroup }}
+            </option>
+          </select>
         </div>
 
         <div class="min-w-0 flex-[1_1_9rem]">
