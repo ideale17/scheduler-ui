@@ -406,7 +406,7 @@ onMounted(() => {
         <table v-else class="w-full table-fixed break-words text-sm">
           <thead class="border-b bg-gray-50 text-left">
             <tr>
-              <th scope="col" class="w-1/5 px-2 py-2 font-medium sm:px-3">Job명</th>
+              <th scope="col" class="w-1/5 px-2 py-2 font-medium sm:px-3">Job 이름</th>
               <th scope="col" class="w-1/6 px-2 py-2 font-medium sm:px-3">Job 그룹</th>
               <th scope="col" class="w-1/4 px-2 py-2 font-medium sm:px-3">실행 시각</th>
               <th scope="col" class="px-2 py-2 font-medium sm:px-3">예외 메시지</th>
