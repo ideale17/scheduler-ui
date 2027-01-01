@@ -53,7 +53,7 @@ const dateFormatOptions = [
   { value: 'yyyyMMdd', example: '20261224' },
   { value: 'yyyy.MM.dd', example: '2026.12.24' },
   { value: 'yyyy/MM/dd', example: '2026/12/24' },
-  { value: 'yy.MM.dd', example: '26.12.24, 1970~2069년' },
+  { value: 'yy.MM.dd', example: '26.12.24' },
 ]
 
 const transformTypeOptions = [
