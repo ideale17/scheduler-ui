@@ -47,9 +47,6 @@ const rules = ref([])
 const versions = ref([])
 const sourceFields = ref([])
 
-// 출력 필드명별 데이터 타입 (예: { cdealDay: 'DATE' })
-const sourceFieldTypes = ref({})
-
 const selectedRuleId = ref('')
 const selectedVersionId = ref('')
 
@@ -68,13 +65,6 @@ const errorMessage = ref('')
 let loadRequestId = 0
 let versionsRequestId = 0
 let sourcesRequestId = 0
-
-// 1:1 매핑에서 지원하는 변환 방식
-const convertTypeOptions = [
-  { value: 'DIRECT', label: '직접 매핑' },
-  { value: 'NUMBER_NORMALIZE', label: '숫자 정리' },
-  { value: 'DATE_PARSE', label: '날짜 변환' },
-]
 
 const normalize = (value) => String(value ?? '').trim()
 
@@ -118,25 +108,9 @@ const isPartiallySelected = computed(
 const isSourceMissing = (field) =>
   field.selected && !field.sourceField && Boolean(field.missingSource)
 
-/**
- * 가공에서 이미 날짜로 변환한 값을 적재에서 다른 형식으로 다시 읽는지 확인한다.
- *
- * DATE 타입의 가공 결과는 항상 yyyy-MM-dd이므로 다른 형식으로 읽으면 적재가 실패한다.
- *
- * @param {Object} field 컬럼 매핑
- * @returns {boolean} 변환 방식을 바꿔야 하면 true
- */
-const isDateConvertedTwice = (field) =>
-  field.selected &&
-  field.convertType === 'DATE_PARSE' &&
-  sourceFieldTypes.value[field.sourceField] === 'DATE' &&
-  normalize(field.convertFormat) !== 'yyyy-MM-dd'
-
 // 저장 전에 확인해야 하는 컬럼명 목록
 const columnsToCheck = computed(() =>
-  mappings.value
-    .filter((field) => isSourceMissing(field) || isDateConvertedTwice(field))
-    .map((field) => field.targetColumn),
+  mappings.value.filter(isSourceMissing).map((field) => field.targetColumn),
 )
 
 /**
@@ -150,11 +124,7 @@ const getRowClass = (field) => {
     return 'bg-gray-50 text-gray-400'
   }
 
-  if (isSourceMissing(field)) {
-    return 'bg-red-50'
-  }
-
-  return isDateConvertedTwice(field) ? 'bg-amber-50' : 'hover:bg-gray-50/60'
+  return isSourceMissing(field) ? 'bg-red-50' : 'hover:bg-gray-50/60'
 }
 
 // 수정 버튼 활성화 여부
@@ -209,8 +179,6 @@ const createMapping = (column) => {
     // 선택한 가공 규칙 버전에 없어서 연결이 끊긴 기존 필드명
     missingSource: '',
 
-    convertType: 'DIRECT',
-    convertFormat: '',
     requiredYn: required ? 'Y' : 'N',
 
     // 기존 매핑 정보를 보존한다.
@@ -243,17 +211,12 @@ const initializeMappings = (columns, savedFields) => {
       ...field,
       selected: true,
       sourceField: sources.length === 1 ? sources[0] : '',
-      convertType: saved.convertType,
-      convertFormat: saved.convertFormat ?? '',
       requiredYn: field.required ? 'Y' : saved.requiredYn,
 
       originalSources: [...sources],
 
-      // 복수 필드 매핑이나 현재 지원하지 않는 변환 방식은
-      // 자동으로 1:1로 변환하지 않는다.
-      unsupportedMapping:
-        sources.length !== 1 ||
-        !convertTypeOptions.some((type) => type.value === saved.convertType),
+      // 복수 필드 매핑은 자동으로 1:1로 변환하지 않는다.
+      unsupportedMapping: sources.length !== 1,
 
       originalOrder: saved.sortOrder,
     }
@@ -261,17 +224,14 @@ const initializeMappings = (columns, savedFields) => {
 }
 
 /**
- * 가공 규칙 버전의 출력 필드명과 데이터 타입을 설정한다.
+ * 가공 규칙 버전의 출력 필드명을 설정한다.
  *
  * @param {Array} [fields] 가공 규칙 버전의 추출 필드 목록
  */
 const setSourceFields = (fields) => {
-  const namedFields = (Array.isArray(fields) ? fields : []).filter((field) => field.targetName)
-
-  sourceFields.value = [...new Set(namedFields.map((field) => field.targetName))]
-  sourceFieldTypes.value = Object.fromEntries(
-    namedFields.map((field) => [field.targetName, field.dataType]),
-  )
+  sourceFields.value = Array.isArray(fields)
+    ? [...new Set(fields.map((field) => field.targetName).filter(Boolean))]
+    : []
 }
 
 /**
@@ -512,8 +472,6 @@ const changeSelected = (field) => {
   if (!field.selected) {
     field.sourceField = ''
     field.missingSource = ''
-    field.convertType = 'DIRECT'
-    field.convertFormat = ''
     field.requiredYn = 'N'
     field.unsupportedMapping = false
   }
@@ -540,14 +498,6 @@ const changeAllSelected = (selected) => {
 const changeSourceField = (field) => {
   field.missingSource = ''
   field.unsupportedMapping = false
-}
-
-/**
- * 변환 방식 변경
- */
-const changeConvertType = (field) => {
-  field.convertFormat = ''
-  // 복수 필드 매핑 여부는 원본 필드를 직접 선택해야 해소된다.
 }
 
 /**
@@ -607,26 +557,6 @@ const validateForm = () => {
       errorMessage.value = `${field.targetColumn}의 가공 결과 필드를 선택해주세요.`
       return false
     }
-
-    if (!convertTypeOptions.some((type) => type.value === field.convertType)) {
-      errorMessage.value = `${field.targetColumn}의 변환 방식이 올바르지 않습니다.`
-      return false
-    }
-
-    if (field.convertType === 'DATE_PARSE' && !normalize(field.convertFormat)) {
-      errorMessage.value = `${field.targetColumn}의 날짜 형식을 입력해주세요.`
-      return false
-    }
-
-    if (isDateConvertedTwice(field)) {
-      errorMessage.value = `${field.targetColumn}의 변환 방식을 직접 매핑으로 바꿔주세요.`
-      return false
-    }
-
-    if (normalize(field.convertFormat).length > 100) {
-      errorMessage.value = '날짜 형식은 100자 이하여야 합니다.'
-      return false
-    }
   }
 
   return true
@@ -650,9 +580,9 @@ const buildFields = () => {
     // 원본 필드 하나를 배열에 담아 전달한다.
     sourceFields: [normalize(field.sourceField)],
 
-    convertType: field.convertType,
-
-    convertFormat: field.convertType === 'DATE_PARSE' ? normalize(field.convertFormat) : null,
+    // 값 변환은 가공 규칙에서 처리하므로 가공 결과를 그대로 적재한다.
+    convertType: 'DIRECT',
+    convertFormat: null,
 
     requiredYn: field.required ? 'Y' : field.requiredYn,
     sortOrder: index,
@@ -910,7 +840,6 @@ onMounted(loadAnalysisModel)
                 <th class="px-3 py-3 text-left">대상 DB 컬럼</th>
                 <th class="px-3 py-3 text-left">데이터 타입</th>
                 <th class="px-3 py-3 text-left">가공 결과 필드</th>
-                <th class="px-3 py-3 text-left">변환 방식</th>
                 <th class="px-3 py-3 text-center">필수 여부</th>
               </tr>
             </thead>
@@ -958,16 +887,6 @@ onMounted(loadAnalysisModel)
                     </option>
                   </select>
 
-                  <!-- DATE_PARSE 사용 시에만 입력 -->
-                  <input
-                    v-if="field.selected && field.convertType === 'DATE_PARSE'"
-                    v-model="field.convertFormat"
-                    :class="inputClass + ' mt-1.5'"
-                    maxlength="100"
-                    placeholder="날짜 형식 (예: yyyyMMdd)"
-                    :disabled="isSaving"
-                  />
-
                   <!-- 가공 규칙 버전 변경으로 확인이 필요한 매핑 안내 -->
                   <p v-if="isSourceMissing(field)" class="mt-1 text-xs text-red-700">
                     가공 규칙 v{{ selectedVersionNo }}에 {{ field.missingSource }} 필드가 없습니다.
@@ -976,10 +895,6 @@ onMounted(loadAnalysisModel)
                         ? '다시 선택해 주세요.'
                         : '다시 선택하거나 체크를 해제해 주세요.'
                     }}
-                  </p>
-
-                  <p v-if="isDateConvertedTwice(field)" class="mt-1 text-xs text-amber-800">
-                    가공에서 이미 날짜로 변환합니다. 직접 매핑으로 바꿔 주세요.
                   </p>
 
                   <!-- 기존 복수 필드 매핑 경고 -->
@@ -991,24 +906,6 @@ onMounted(loadAnalysisModel)
                     {{ field.originalSources.join(', ') }}. 1:1로 변경하려면 원본 필드 하나를
                     선택해주세요.
                   </p>
-                </td>
-
-                <!-- 변환 방식 -->
-                <td class="px-3 py-2">
-                  <select
-                    v-model="field.convertType"
-                    :class="[inputClass, isDateConvertedTwice(field) && '!border-amber-500']"
-                    :disabled="!field.selected || isSaving"
-                    @change="changeConvertType(field)"
-                  >
-                    <option
-                      v-for="type in convertTypeOptions"
-                      :key="type.value"
-                      :value="type.value"
-                    >
-                      {{ type.label }}
-                    </option>
-                  </select>
                 </td>
 
                 <!-- 필수 여부 -->
@@ -1032,7 +929,7 @@ onMounted(loadAnalysisModel)
               </tr>
 
               <tr v-if="mappings.length === 0">
-                <td colspan="6" class="px-4 py-8 text-center text-gray-500">
+                <td colspan="5" class="px-4 py-8 text-center text-gray-500">
                   대상 업무 테이블의 컬럼 정보가 없습니다.
                 </td>
               </tr>
