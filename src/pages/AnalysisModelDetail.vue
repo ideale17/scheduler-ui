@@ -1,5 +1,5 @@
 <script setup>
-import { onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/authStore'
 import {
@@ -16,6 +16,11 @@ const authStore = useAuthStore()
 const detail = ref(null)
 const versions = ref([])
 const selectedVersionId = ref(null)
+
+// 적재에서 값을 변환하던 이전 버전인지 확인한다. 지금은 가공 규칙에서 변환한다.
+const hasConversion = computed(() =>
+  (detail.value?.fields ?? []).some((field) => field.convertType !== 'DIRECT'),
+)
 
 // 화면 상태
 const isLoading = ref(false)
@@ -458,9 +463,19 @@ onMounted(() => {
                   가공 결과 필드
                 </th>
 
-                <th class="px-4 py-3 text-center text-xs font-semibold text-gray-500">변환 방식</th>
+                <th
+                  v-if="hasConversion"
+                  class="px-4 py-3 text-center text-xs font-semibold text-gray-500"
+                >
+                  변환 방식
+                </th>
 
-                <th class="px-4 py-3 text-center text-xs font-semibold text-gray-500">날짜 형식</th>
+                <th
+                  v-if="hasConversion"
+                  class="px-4 py-3 text-center text-xs font-semibold text-gray-500"
+                >
+                  날짜 형식
+                </th>
 
                 <th class="px-4 py-3 text-center text-xs font-semibold text-gray-500">필수 여부</th>
               </tr>
@@ -484,11 +499,11 @@ onMounted(() => {
                   {{ formatSourceFields(field.sourceFields) }}
                 </td>
 
-                <td class="px-4 py-3 text-center text-gray-700">
+                <td v-if="hasConversion" class="px-4 py-3 text-center text-gray-700">
                   {{ getConvertTypeLabel(field.convertType) }}
                 </td>
 
-                <td class="px-4 py-3 text-center font-mono text-gray-600">
+                <td v-if="hasConversion" class="px-4 py-3 text-center font-mono text-gray-600">
                   {{ field.convertFormat || '-' }}
                 </td>
 
@@ -502,7 +517,7 @@ onMounted(() => {
               </tr>
 
               <tr v-if="detail.fields.length === 0">
-                <td colspan="6" class="px-4 py-8 text-center text-gray-500">
+                <td colspan="4" class="px-4 py-8 text-center text-gray-500">
                   등록된 컬럼 매핑이 없습니다.
                 </td>
               </tr>

@@ -64,17 +64,6 @@ let versionRequestId = 0
 let sourceRequestId = 0
 
 /**
- * 매핑에 사용할 수 있는 변환 방식을 정의한다.
- *
- * 현재 화면은 원본 필드 하나만 사용하는 1:1 매핑을 지원한다.
- */
-const convertTypeOptions = [
-  { value: 'DIRECT', label: '직접 매핑' },
-  { value: 'NUMBER_NORMALIZE', label: '숫자 정리' },
-  { value: 'DATE_PARSE', label: '날짜 변환' },
-]
-
-/**
  * 실제 DB 컬럼 정보를 바탕으로 매핑 행을 생성한다.
  *
  * 특정 업무 테이블명이나 컬럼명에 따른 분기 처리는 하지 않는다.
@@ -93,8 +82,6 @@ const createMapping = (column) => {
 
     selected: required,
     sourceField: '',
-    convertType: 'DIRECT',
-    convertFormat: '',
     requiredYn: required ? 'Y' : 'N',
   }
 }
@@ -426,20 +413,8 @@ const changeSelected = (field) => {
   // 매핑을 해제하면 해당 설정을 초기화한다.
   if (!field.selected) {
     field.sourceField = ''
-    field.convertType = 'DIRECT'
-    field.convertFormat = ''
     field.requiredYn = 'N'
   }
-
-  resetSavedState()
-}
-
-/**
- * 변환 방식 변경
- */
-const changeConvertType = (field) => {
-  // 원본 필드는 변환 방식과 관계없이 항상 1개이다.
-  field.convertFormat = ''
 
   resetSavedState()
 }
@@ -513,26 +488,6 @@ const validateForm = () => {
       return false
     }
 
-    if (!convertTypeOptions.some((type) => type.value === field.convertType)) {
-      errorMessage.value = `${field.targetColumn}의 변환 방식이 올바르지 않습니다.`
-      return false
-    }
-
-    // DATE_PARSE는 날짜 입력 형식을 필수로 설정한다.
-    if (field.convertType === 'DATE_PARSE') {
-      const convertFormat = normalize(field.convertFormat)
-
-      if (!convertFormat) {
-        errorMessage.value = `${field.targetColumn}의 날짜 입력 형식을 입력해주세요.`
-        return false
-      }
-
-      if (convertFormat.length > 100) {
-        errorMessage.value = '날짜 입력 형식은 100자 이하여야 합니다.'
-        return false
-      }
-    }
-
     if (field.required && field.requiredYn !== 'Y') {
       errorMessage.value = `필수 업무 컬럼은 필수 매핑이어야 합니다: ${field.targetColumn}`
       return false
@@ -570,9 +525,9 @@ const createRequestData = () => ({
     // 1:1 매핑도 원소 하나를 가진 배열로 전달한다.
     sourceFields: [normalize(field.sourceField)],
 
-    convertType: field.convertType,
-
-    convertFormat: field.convertType === 'DATE_PARSE' ? normalize(field.convertFormat) : null,
+    // 값 변환은 가공 규칙에서 처리하므로 가공 결과를 그대로 적재한다.
+    convertType: 'DIRECT',
+    convertFormat: null,
 
     requiredYn: field.required ? 'Y' : field.requiredYn,
     sortOrder: index,
@@ -857,8 +812,7 @@ onMounted(() => {
             <col class="w-14" />
             <col class="w-[25%]" />
             <col class="w-[15%]" />
-            <col class="w-[25%]" />
-            <col class="w-[20%]" />
+            <col class="w-[45%]" />
             <col class="w-[15%]" />
           </colgroup>
 
@@ -871,8 +825,6 @@ onMounted(() => {
               <th class="px-3 py-3">데이터 타입</th>
 
               <th class="px-3 py-3">가공 결과 필드</th>
-
-              <th class="px-3 py-3">변환 방식</th>
 
               <th class="px-3 py-3">필수 여부</th>
             </tr>
@@ -924,31 +876,6 @@ onMounted(() => {
 
                   <option v-for="source in sourceFields" :key="source" :value="source">
                     {{ source }}
-                  </option>
-                </select>
-
-                <!-- 날짜 입력 형식은 필요한 경우만 표시 -->
-                <input
-                  v-if="field.selected && field.convertType === 'DATE_PARSE'"
-                  v-model="field.convertFormat"
-                  :class="inputClass + ' mt-1.5'"
-                  placeholder="날짜 형식 (예: yyyyMMdd)"
-                  maxlength="100"
-                  :disabled="isSaving"
-                  @input="resetSavedState"
-                />
-              </td>
-
-              <!-- 변환 방식 -->
-              <td class="px-3 py-2">
-                <select
-                  v-model="field.convertType"
-                  :class="inputClass"
-                  :disabled="!field.selected || field.systemManaged || isSaving"
-                  @change="changeConvertType(field)"
-                >
-                  <option v-for="type in convertTypeOptions" :key="type.value" :value="type.value">
-                    {{ type.label }}
                   </option>
                 </select>
               </td>
