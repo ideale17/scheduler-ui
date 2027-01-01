@@ -61,13 +61,13 @@ const menuGroups = [
       },
     ],
   },
-  {
-    label: 'AI ANALYSIS',
-    menus: [
-      { to: '/ai-analysis', label: 'AI 데이터 분석', match: 'aiAnalysis' },
-      { to: '/ai-analysis/real-estate', label: '실거래 분석', match: 'realEstateAnalysis' },
-    ],
-  },
+  // {
+  //   label: 'AI ANALYSIS',
+  //   menus: [
+  //     { to: '/ai-analysis', label: 'AI 데이터 분석', match: 'aiAnalysis' },
+  //     { to: '/ai-analysis/real-estate', label: '실거래 분석', match: 'realEstateAnalysis' },
+  //   ],
+  // },
   // {
   //   label: 'SYSTEM',
   //   menus: [{ to: '/schedulerInfo', label: 'Scheduler 정보', match: 'schedulerInfo' }],
