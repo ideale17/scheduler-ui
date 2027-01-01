@@ -42,9 +42,7 @@ const signup = async () => {
   <div class="flex min-h-screen items-center justify-center bg-gray-50 p-6">
     <div class="w-full max-w-sm">
       <div class="mb-6 text-center">
-        <h1 class="text-2xl font-semibold text-gray-900">Scheduler</h1>
-
-        <p class="mt-2 text-sm text-gray-500">Quartz Scheduler Management</p>
+        <h1 class="text-2xl font-semibold text-gray-900">Data Pipeline Manager</h1>
       </div>
 
       <div class="rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
@@ -52,7 +50,7 @@ const signup = async () => {
           <div>
             <h2 class="text-lg font-semibold text-gray-900">회원가입</h2>
 
-            <p class="mt-1 text-sm text-gray-500">Scheduler를 사용할 계정을 생성합니다.</p>
+            <p class="mt-1 text-sm text-gray-500">사용할 계정을 생성합니다.</p>
           </div>
 
           <div>
