@@ -1,7 +1,7 @@
 import http from './http'
 
-export const getJobList = () => {
-  return http.get('/jobs/list')
+export const getJobList = (params) => {
+  return http.get('/jobs/list', { params })
 }
 
 export const getJob = (jobName, jobGroup) => {
