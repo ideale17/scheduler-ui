@@ -284,13 +284,13 @@ onUnmounted(() => {
     <div class="rounded-lg border border-gray-200 bg-white p-4">
       <div class="flex flex-wrap items-end gap-x-4 gap-y-3">
         <div class="min-w-0 flex-[1_1_9rem]">
-          <label class="mb-1 block text-sm font-medium text-gray-700">Job명</label>
+          <label class="mb-1 block text-sm font-medium text-gray-700">Job 이름</label>
 
           <input
             v-model="searchCondition.jobName"
             type="text"
             class="w-full rounded-md border border-gray-300 px-3 py-2 text-sm outline-none focus:border-gray-500"
-            placeholder="Job명"
+            placeholder="Job 이름 입력"
           />
         </div>
 
@@ -380,11 +380,11 @@ onUnmounted(() => {
       class="overflow-x-auto rounded-lg border border-gray-200 bg-white"
       :class="totalPages > 1 ? 'min-h-[592px]' : 'min-h-[420px]'"
     >
-      <table class="w-full min-w-[1140px] table-fixed text-sm">
+      <table class="w-full min-w-[1200px] table-fixed text-sm">
         <!-- 페이지마다 열 너비가 달라지지 않도록 고정한다. 너비가 없는 열은 남는 공간을 나눠 쓴다. -->
         <colgroup>
           <col />
-          <col class="w-[110px]" />
+          <col class="w-[170px]" />
           <col />
           <col class="w-[172px]" />
           <col class="w-[172px]" />
@@ -394,30 +394,14 @@ onUnmounted(() => {
         </colgroup>
         <thead class="border-b border-gray-200 bg-gray-50">
           <tr>
-            <th class="px-4 py-3 text-center text-xs font-semibold uppercase text-gray-500">
-              Job명
-            </th>
-            <th class="px-4 py-3 text-center text-xs font-semibold uppercase text-gray-500">
-              Job 그룹
-            </th>
-            <th class="px-4 py-3 text-center text-xs font-semibold uppercase text-gray-500">
-              Trigger명
-            </th>
-            <th class="px-4 py-3 text-center text-xs font-semibold uppercase text-gray-500">
-              예정 실행시간
-            </th>
-            <th class="px-4 py-3 text-center text-xs font-semibold uppercase text-gray-500">
-              실제 실행시간
-            </th>
-            <th class="px-4 py-3 text-center text-xs font-semibold uppercase text-gray-500">
-              실행 시간
-            </th>
-            <th class="px-4 py-3 text-center text-xs font-semibold uppercase text-gray-500">
-              상태
-            </th>
-            <th class="px-4 py-3 text-center text-xs font-semibold uppercase text-gray-500">
-              상세
-            </th>
+            <th class="px-4 py-3 text-center text-xs font-semibold text-gray-500">Job 이름</th>
+            <th class="px-4 py-3 text-center text-xs font-semibold text-gray-500">Job 그룹</th>
+            <th class="px-4 py-3 text-center text-xs font-semibold text-gray-500">Trigger 이름</th>
+            <th class="px-4 py-3 text-center text-xs font-semibold text-gray-500">예정 실행시간</th>
+            <th class="px-4 py-3 text-center text-xs font-semibold text-gray-500">실제 실행시간</th>
+            <th class="px-4 py-3 text-center text-xs font-semibold text-gray-500">실행 시간</th>
+            <th class="px-4 py-3 text-center text-xs font-semibold text-gray-500">상태</th>
+            <th class="px-4 py-3 text-center text-xs font-semibold text-gray-500">상세</th>
           </tr>
         </thead>
 

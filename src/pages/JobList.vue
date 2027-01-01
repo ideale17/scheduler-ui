@@ -458,7 +458,7 @@ watch(
 
           <div class="min-w-0 flex-[1_1_9rem]">
             <label for="jobGroupSearch" class="mb-1 block text-sm font-medium text-gray-700">
-              그룹
+              Job 그룹
             </label>
 
             <select
@@ -651,33 +651,19 @@ watch(
               <input v-model="allSelected" type="checkbox" :disabled="processingAction !== null" />
             </th>
 
-            <th class="px-4 py-3 text-center text-xs font-semibold uppercase text-gray-500">
-              Job 이름
-            </th>
+            <th class="px-4 py-3 text-center text-xs font-semibold text-gray-500">Job 이름</th>
 
-            <th class="px-4 py-3 text-center text-xs font-semibold uppercase text-gray-500">
-              그룹
-            </th>
+            <th class="px-4 py-3 text-center text-xs font-semibold text-gray-500">Job 그룹</th>
 
-            <th class="px-4 py-3 text-center text-xs font-semibold uppercase text-gray-500">
-              상태
-            </th>
+            <th class="px-4 py-3 text-center text-xs font-semibold text-gray-500">상태</th>
 
-            <th class="px-4 py-3 text-center text-xs font-semibold uppercase text-gray-500">
-              스케줄
-            </th>
+            <th class="px-4 py-3 text-center text-xs font-semibold text-gray-500">스케줄</th>
 
-            <th class="px-4 py-3 text-center text-xs font-semibold uppercase text-gray-500">
-              최근 실행시간
-            </th>
+            <th class="px-4 py-3 text-center text-xs font-semibold text-gray-500">최근 실행시간</th>
 
-            <th class="px-4 py-3 text-center text-xs font-semibold uppercase text-gray-500">
-              다음 실행시간
-            </th>
+            <th class="px-4 py-3 text-center text-xs font-semibold text-gray-500">다음 실행시간</th>
 
-            <th class="px-4 py-3 text-center text-xs font-semibold uppercase text-gray-500">
-              관리
-            </th>
+            <th class="px-4 py-3 text-center text-xs font-semibold text-gray-500">관리</th>
           </tr>
         </thead>
 
