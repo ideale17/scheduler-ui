@@ -58,39 +58,9 @@ const schedulerMetrics = [
   { label: '실행 실패', key: 'todayFailedCount', color: 'text-red-700' },
 ]
 
-const jobTypes = {
-  ExternalApiCallJob: { label: '외부 API 수집', order: 0 },
-  TransformWorkerJob: { label: '가공 Worker', order: 1 },
-  AnalysisLoadWorkerJob: { label: '적재 Worker', order: 2 },
-}
-
-const scheduleStatuses = {
-  NORMAL: { label: '정상', color: 'text-green-700' },
-  PAUSED: { label: '중지', color: 'text-yellow-700' },
-  BLOCKED: { label: '실행 중', color: 'text-blue-700' },
-  COMPLETE: { label: '완료' },
-  ERROR: { label: '오류', color: 'text-red-700' },
-  NONE: { label: '미등록' },
-}
-
-const executionStatuses = {
-  STARTED: { label: '실행 중', color: 'text-blue-700' },
-  SUCCESS: { label: '성공', color: 'text-green-700' },
-  FAILED: { label: '실패', color: 'text-red-700' },
-  VETOED: { label: '실행 거부' },
-}
-
 const numberFormat = new Intl.NumberFormat('ko-KR')
 const formatCount = (value) => (value == null ? '—' : numberFormat.format(value))
 const formatDateTime = (value) => (value ? value.replace('T', ' ').substring(0, 19) : '—')
-const getJobType = (className) => jobTypes[className?.split('.').at(-1)]
-
-const pipelineJobs = computed(() =>
-  [...(dashboard.value?.pipelineJobs ?? [])].sort(
-    (first, second) =>
-      (getJobType(first.jobClassName)?.order ?? 3) - (getJobType(second.jobClassName)?.order ?? 3),
-  ),
-)
 
 const pipelineSummary = computed(() =>
   appliedExternalApiId.value === selectedExternalApiId.value
@@ -327,65 +297,6 @@ onMounted(() => {
             </dd>
           </div>
         </dl>
-
-        <div v-if="Array.isArray(dashboard.pipelineJobs)" class="mt-4 rounded border">
-          <h5 class="px-3 py-3 font-semibold">Job / Worker 실행 상태</h5>
-
-          <p v-if="!pipelineJobs.length" class="px-3 pb-4 text-sm text-gray-500">
-            등록된 데이터 처리 Job이 없습니다.
-          </p>
-          <table v-else class="w-full table-fixed break-words border-t text-sm">
-            <thead class="border-b bg-gray-50 text-left">
-              <tr>
-                <th scope="col" class="w-1/3 px-2 py-2 font-medium sm:px-3">실행 주체</th>
-                <th scope="col" class="px-2 py-2 font-medium sm:px-3">상태</th>
-                <th scope="col" class="px-2 py-2 font-medium sm:px-3">최근 실행</th>
-                <th scope="col" class="px-2 py-2 font-medium sm:px-3">실행 결과</th>
-                <th scope="col" class="px-2 py-2 font-medium sm:px-3">다음 실행</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr
-                v-for="job in pipelineJobs"
-                :key="JSON.stringify([job.jobGroup, job.jobName])"
-                class="border-b align-top last:border-b-0"
-              >
-                <th scope="row" class="px-2 py-2 text-left font-medium sm:px-3">
-                  {{ getJobType(job.jobClassName)?.label || job.jobName }}
-                  <span class="block text-xs font-normal text-gray-500">
-                    {{ job.jobName }} · {{ job.jobGroup }}
-                  </span>
-                </th>
-                <td
-                  class="px-2 py-2 sm:px-3"
-                  :class="scheduleStatuses[job.schedulerTriggerState]?.color"
-                >
-                  {{
-                    scheduleStatuses[job.schedulerTriggerState]?.label ||
-                    job.schedulerTriggerState ||
-                    '—'
-                  }}
-                </td>
-                <td class="px-2 py-2 tabular-nums sm:px-3">
-                  {{ formatDateTime(job.lastFireTime) }}
-                </td>
-                <td
-                  class="px-2 py-2 sm:px-3"
-                  :class="executionStatuses[job.lastExecutionStatus]?.color"
-                >
-                  {{
-                    executionStatuses[job.lastExecutionStatus]?.label ||
-                    job.lastExecutionStatus ||
-                    '—'
-                  }}
-                </td>
-                <td class="px-2 py-2 tabular-nums sm:px-3">
-                  {{ formatDateTime(job.nextFireTime) }}
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
       </section>
 
       <section class="rounded border bg-white p-5">
