@@ -7,6 +7,7 @@ import {
   getTransformRuleVersionList,
   getTransformRuleVersionDetail,
 } from '@/api/transformRuleApi'
+import { getAnalysisModelList } from '@/api/analysisModelApi'
 
 const route = useRoute()
 const router = useRouter()
@@ -16,6 +17,9 @@ const authStore = useAuthStore()
 const detail = ref(null)
 const versions = ref([])
 const selectedVersionId = ref(null)
+
+// 이 규칙의 이전 버전을 쓰고 있는 적재 모델
+const outdatedModels = ref([])
 
 const isLoading = ref(false)
 const isVersionLoading = ref(false)
@@ -27,9 +31,38 @@ const getRuleId = () => {
   return Number.isSafeInteger(id) && id > 0 ? id : null
 }
 
+/**
+ * 이 규칙의 현재 버전이 아닌 버전을 쓰는 적재 모델을 조회한다.
+ *
+ * 안내를 위한 조회이므로 실패해도 가공 규칙 상세 화면은 그대로 보여준다.
+ *
+ * @param {number} transformRuleId 가공 규칙 식별자
+ * @param {number} currentVersion 가공 규칙의 현재 버전 번호
+ */
+const fetchOutdatedModels = async (transformRuleId, currentVersion) => {
+  try {
+    const response = await getAnalysisModelList({ enabled: 'Y' })
+
+    // 조회하는 동안 다른 규칙으로 이동했으면 결과를 사용하지 않는다.
+    if (transformRuleId !== getRuleId()) {
+      return
+    }
+
+    outdatedModels.value = (Array.isArray(response.data) ? response.data : []).filter(
+      (model) =>
+        model.transformRuleId === transformRuleId &&
+        model.transformRuleVersionNo !== currentVersion,
+    )
+  } catch (error) {
+    console.error('연결된 적재 모델 조회 실패:', error)
+  }
+}
+
 // 가공 규칙 상세 및 버전 목록 조회
 const fetchTransformRuleDetail = async () => {
   const transformRuleId = getRuleId()
+
+  outdatedModels.value = []
 
   if (!transformRuleId) {
     errorMessage.value = '가공 규칙 식별자가 올바르지 않습니다.'
@@ -53,6 +86,11 @@ const fetchTransformRuleDetail = async () => {
     detail.value = detailResponse.data
     versions.value = Array.isArray(versionsResponse.data) ? versionsResponse.data : []
     selectedVersionId.value = detail.value?.version?.transformRuleVersionId ?? null
+
+    // 3. 이전 버전을 쓰는 적재 모델이 있는지 확인한다.
+    if (detail.value?.rule) {
+      fetchOutdatedModels(transformRuleId, detail.value.rule.currentVersion)
+    }
   } catch (error) {
     console.error('가공 규칙 상세 조회 실패:', error)
     detail.value = null
@@ -180,6 +218,35 @@ onMounted(() => {
     </div>
 
     <template v-else-if="detail">
+      <!-- 이전 버전을 쓰는 적재 모델 안내 -->
+      <div
+        v-if="outdatedModels.length > 0"
+        class="space-y-2 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-800"
+      >
+        <div
+          v-for="model in outdatedModels"
+          :key="model.analysisModelId"
+          class="flex flex-wrap items-center justify-between gap-2"
+        >
+          <p>
+            적재 모델 <strong class="font-semibold">{{ model.modelName }}</strong
+            >: 아직 v{{ model.transformRuleVersionNo }} 버전을 사용합니다. v{{
+              detail.rule.currentVersion
+            }}
+            버전으로 바꿔야 자동 적재가 이어집니다.
+          </p>
+
+          <button
+            v-if="authStore.isAdmin"
+            type="button"
+            class="rounded-md border border-gray-300 bg-white px-3 py-1.5 font-medium text-gray-700 hover:bg-gray-50"
+            @click="router.push(`/analysis-model/${model.analysisModelId}/edit`)"
+          >
+            적재 모델 수정
+          </button>
+        </div>
+      </div>
+
       <!-- 기본 정보 -->
       <section class="rounded-lg border border-gray-200 bg-white p-5">
         <div class="mb-5 flex items-center justify-between">
