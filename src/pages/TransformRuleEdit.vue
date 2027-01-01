@@ -47,6 +47,15 @@ let previewRequestId = 0
 const inputClass =
   'w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm outline-none focus:border-gray-500'
 
+// DATE 타입에서 선택할 수 있는 원본 날짜 형식. 백엔드의 허용 목록과 같아야 한다.
+const dateFormatOptions = [
+  { value: 'yyyy-MM-dd', example: '2026-12-24' },
+  { value: 'yyyyMMdd', example: '20261224' },
+  { value: 'yyyy.MM.dd', example: '2026.12.24' },
+  { value: 'yyyy/MM/dd', example: '2026/12/24' },
+  { value: 'yy.MM.dd', example: '26.12.24' },
+]
+
 const transformTypeOptions = [
   { value: 'DIRECT', label: 'DIRECT - 단일 필드 추출' },
   { value: 'CONCAT', label: 'CONCAT - 문자열 결합' },
@@ -133,6 +142,15 @@ const changeTransformType = (field) => {
 
   // 3. 이전 변환 설정을 초기화한다.
   field.separator = ''
+  field.valueFormat = ''
+}
+
+/**
+ * 데이터 타입을 바꾸면 이전 타입에서 선택한 날짜 형식을 초기화한다.
+ *
+ * @param {object} field 추출 필드
+ */
+const changeDataType = (field) => {
   field.valueFormat = ''
 }
 
@@ -276,7 +294,7 @@ const validateForm = () => {
 
     if (
       field.transformType === 'DIRECT' &&
-      field.dataType === 'DATETIME' &&
+      ['DATETIME', 'DATE'].includes(field.dataType) &&
       !field.valueFormat.trim()
     ) {
       errorMessage.value = `날짜 입력 형식을 선택해주세요: ${targetName}`
@@ -311,7 +329,7 @@ const buildRequestData = () => ({
     targetName: field.targetName.trim(),
     dataType: field.dataType,
     valueFormat:
-      field.transformType === 'DIRECT' && field.dataType === 'DATETIME'
+      field.transformType === 'DIRECT' && ['DATETIME', 'DATE'].includes(field.dataType)
         ? field.valueFormat.trim() || null
         : null,
     requiredYn: field.requiredYn,
@@ -651,12 +669,14 @@ onMounted(loadTransformRule)
                   v-model="field.dataType"
                   :disabled="field.transformType !== 'DIRECT'"
                   :class="[inputClass, 'disabled:bg-gray-100 disabled:text-gray-500']"
+                  @change="changeDataType(field)"
                 >
                   <option value="STRING">STRING</option>
                   <option value="INTEGER">INTEGER</option>
                   <option value="DECIMAL">DECIMAL</option>
                   <option value="BOOLEAN">BOOLEAN</option>
                   <option value="DATETIME">DATETIME</option>
+                  <option value="DATE">DATE</option>
                 </select>
               </div>
 
@@ -732,6 +752,27 @@ onMounted(loadTransformRule)
                 }}
                 → 2026-10-24T03:30:00Z
               </span>
+            </div>
+
+            <!-- DATE 추가 설정 -->
+            <div
+              v-if="field.transformType === 'DIRECT' && field.dataType === 'DATE'"
+              class="mt-2 flex flex-wrap items-center gap-2 text-sm text-gray-600 xl:pl-[calc(33.333%+4px)]"
+            >
+              <span>원본 날짜 형식</span>
+
+              <select v-model="field.valueFormat" :class="[inputClass, '!w-72']">
+                <option value="">날짜 형식을 선택하세요</option>
+                <option
+                  v-for="option in dateFormatOptions"
+                  :key="option.value"
+                  :value="option.value"
+                >
+                  {{ option.value }} ({{ option.example }})
+                </option>
+              </select>
+
+              <span v-if="field.valueFormat" class="text-xs text-gray-500"> 결과: 2026-12-24 </span>
             </div>
           </div>
         </div>
