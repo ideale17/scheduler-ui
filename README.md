@@ -2,9 +2,9 @@
 
 Vue 3 기반의 Data Pipeline Manager 관리자 웹 애플리케이션입니다.
 
-Spring Boot와 Quartz 기반의 백엔드 REST API와 연동하여 동적 스케줄 관리, 외부 API 데이터 수집, JSON/XML 데이터 가공 및 AI 데이터 분석 기능을 웹 화면에서 사용할 수 있습니다.
+Spring Boot와 Quartz 기반의 백엔드 REST API와 연동하여 동적 스케줄 관리, 외부 API 데이터 수집, JSON/XML 데이터 가공, 업무 테이블 적재 기능을 웹 화면에서 사용할 수 있습니다.
 
-Job과 Trigger의 실행 상태를 조회하고, 외부 API 호출 이력부터 Raw Data, 가공 작업 및 결과까지 확인할 수 있습니다.
+Job과 Trigger의 실행 상태를 조회하고, 외부 API 호출 이력부터 Raw Data, 가공 결과, 적재 이력까지 확인하고 실패한 작업을 화면에서 다시 처리할 수 있습니다.
 
 Spring Security의 세션 인증과 연동하며, Pinia를 이용한 사용자 인증 상태 관리 및 역할별 화면 접근 제어를 지원합니다.
 
@@ -14,18 +14,25 @@ Spring Security의 세션 인증과 연동하며, Pinia를 이용한 사용자 �
 
 ### Dashboard & Scheduler Monitoring
 
-- 대시보드에서 Quartz 스케줄러 상태와 Job 실행 현황 확인
+- 오늘의 수집, 가공, 적재 처리 현황과 단계별 이력 화면 연결
+- Job 상태와 오늘 실행 현황, 최근 실패 Job 확인
 
 ### Job Management
 
 - Job 등록·수정·삭제 및 실행 제어
+- 이름, 그룹, 상태 조건의 Job 목록 조회와 페이징
 - CRON / SIMPLE 스케줄, Misfire 정책 및 실행 파라미터 설정
+- Job 실행 이력 조회
 
 ### External API Management
 
 - 외부 API 요청, 인증, 파라미터 설정
 - 반복 호출, 재시도 및 페이징 설정
-- API 실행 이력과 요청·응답 확인
+- 기존 API 설정을 복사해 등록
+- API 등록 시 자동 가공 설정
+- 즉시 실행과 실행 이력의 진행 상태 자동 갱신
+- 실패한 실행을 멈춘 지점부터 이어서 실행하거나 처음부터 재실행
+- 호출 시도별 요청과 응답 확인, 실패 건만 보기
 
 ### Raw Data Management
 
@@ -35,18 +42,27 @@ Spring Security의 세션 인증과 연동하며, Pinia를 이용한 사용자 �
 ### Data Transformation
 
 - JSON/XML 가공 규칙과 버전 관리
+- 규칙 등록 시 샘플 데이터로 추출 필드 자동 매핑
 - 샘플 데이터로 가공 결과 미리보기
 - 가공 대상, 작업 상태 및 결과 조회
+- 실패한 가공 작업 재가공
 
 ### Data Loading
 
 - 데이터 적재 모델 및 필드 매핑 관리
+- 대상 테이블, 적재 방식, 범위 파라미터 선택
+- 가공 규칙 버전을 바꿔도 기존 필드 매핑 유지
 - 적재 상태별 대상 조회 및 적재 작업 등록
+- 적재 실행 이력 조회 및 실패한 작업 재적재
 - 적재된 데이터 조회
 
-### AI Data Analysis
+### Responsive Layout
 
-가공 데이터를 선택해 자연어로 분석을 요청하고 응답을 확인하는 기본 흐름을 구현했습니다. 현재는 초기 구현 단계입니다.
+- 모바일 화면에서 사이드바를 햄버거 메뉴로 전환
+
+### AI Data Analysis (Experimental)
+
+가공 데이터의 자연어 분석과 실거래 분석 화면을 시험 구현했습니다. 현재 메뉴에서는 숨겨 두었습니다.
 
 ### Authentication & Authorization
 
@@ -72,6 +88,10 @@ Spring Security 세션 인증과 사용자 역할에 따라 화면 접근 및 �
 ### External API Management
 
 ![External API Management](docs/images/external-api.png)
+
+### Data Transformation Rule
+
+![Data Transformation Rule](docs/images/transform-rule.png)
 
 ## Tech Stack
 
@@ -169,6 +189,12 @@ npm run build
 
 빌드 결과는 `dist/` 디렉터리에 생성됩니다.
 
+### 6. Docker Image
+
+`main` 브랜치에 머지되면 GitHub Actions가 빌드를 거쳐 Docker 이미지를 `ghcr.io/ideale17/scheduler-ui`에 올립니다. 태그는 `latest`와 `sha-<커밋>`입니다. 서버 배포는 자동으로 하지 않습니다.
+
+컨테이너의 Nginx는 `/api/` 요청을 `quartz-backend:8080`으로 전달합니다. 백엔드 컨테이너를 같은 Docker 네트워크에 두고 `quartz-backend` 별칭을 지정해야 합니다.
+
 ## Project Structure
 
 ```text
@@ -179,6 +205,7 @@ scheduler-ui/
 ├── src/
 │   ├── api/                 # Axios 공통 설정 및 백엔드 API 호출
 │   ├── components/          # 공통 UI 컴포넌트
+│   ├── data/                # 지역 코드 등 정적 데이터
 │   ├── layouts/             # 공통 화면 레이아웃
 │   ├── pages/               # 기능별 화면
 │   ├── router/              # 라우팅 및 화면 접근 제어
