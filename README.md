@@ -19,8 +19,7 @@ Spring Security의 세션 인증과 연동하며, Pinia를 이용한 사용자 �
 
 ### Job Management
 
-- Job 등록·수정·삭제 및 실행 제어
-- 이름, 그룹, 상태 조건의 Job 목록 조회와 페이징
+- Job 조회·등록·수정·삭제 및 실행 제어
 - CRON / SIMPLE 스케줄, Misfire 정책 및 실행 파라미터 설정
 - Job 실행 이력 조회
 
