@@ -1,92 +1,130 @@
 <script setup>
-import { computed, onMounted, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { computed, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import TablePagination from '@/components/TablePagination.vue'
 import { useAuthStore } from '@/stores/authStore'
 import { useToastStore } from '@/stores/toastStore'
-import { executeExternalApi, getExternalApiList } from '@/api/externalApi'
+import { executeExternalApi, getExternalApiPage } from '@/api/externalApi'
 
+const route = useRoute()
 const router = useRouter()
 const authStore = useAuthStore()
 const toastStore = useToastStore()
 const showAdminActions = computed(() => authStore.isAdmin || authStore.isGuest)
 
 const externalApiList = ref([])
+const totalCount = ref(0)
+const pageSize = 10
+const EXTERNAL_API_LIST_PATH = '/externalApi'
 const isLoading = ref(false)
 const errorMessage = ref('')
 
 // 검색조건
-const searchForm = ref({
-  apiName: '',
-  httpMethod: '',
-  enabled: '',
+const searchForm = ref({ apiName: '', httpMethod: '', enabled: '' })
+
+// 최신 요청만 결과에 반영하기 위한 식별자
+let requestId = 0
+
+// URL 조회조건
+const queryValue = (value) => (typeof value === 'string' ? value : '')
+
+const currentPage = computed(() => {
+  const page = Number(route.query.page)
+
+  return Number.isSafeInteger(page) && page > 0 ? page : 1
 })
 
-// 마지막으로 조회한 검색조건
-const appliedSearch = ref({
-  apiName: '',
-  httpMethod: '',
-  enabled: '',
-})
+const totalPages = computed(() => Math.max(Math.ceil(totalCount.value / pageSize), 1))
 
-let searchRequestId = 0
+const appliedSearch = computed(() => ({
+  apiName: queryValue(route.query.apiName),
+  httpMethod: queryValue(route.query.httpMethod),
+  enabled: queryValue(route.query.enabled),
+}))
 
-// External API 목록 조회
+const hasAppliedSearch = computed(() => Object.values(appliedSearch.value).some(Boolean))
+
 const fetchExternalApiList = async () => {
-  // 1. 조회조건을 구성한다.
-  const searchParams = {
-    apiName: searchForm.value.apiName.trim(),
-    httpMethod: searchForm.value.httpMethod,
-    enabled: searchForm.value.enabled,
-  }
+  // 다른 화면으로 이동하는 중이면 그 화면의 URL로 조회하지 않는다.
+  if (route.path !== EXTERNAL_API_LIST_PATH) return
 
-  appliedSearch.value = { ...searchParams }
+  const currentRequestId = ++requestId
 
-  // 2. 조회 상태를 초기화한다.
-  const requestId = ++searchRequestId
   isLoading.value = true
   errorMessage.value = ''
 
   try {
-    // 3. 백엔드에 검색조건을 전달한다.
-    const response = await getExternalApiList(searchParams)
+    const { data } = await getExternalApiPage({
+      ...appliedSearch.value,
+      page: currentPage.value,
+      size: pageSize,
+    })
 
-    // 4. 마지막 조회 요청의 결과만 반영한다.
-    if (requestId !== searchRequestId) {
-      return
-    }
+    // 이전 요청의 응답은 화면에 반영하지 않는다.
+    if (currentRequestId !== requestId) return
 
-    externalApiList.value = Array.isArray(response.data) ? response.data : []
+    externalApiList.value = Array.isArray(data.content) ? data.content : []
+    totalCount.value = Number(data.totalCount || 0)
   } catch (error) {
-    if (requestId !== searchRequestId) {
-      return
-    }
+    if (currentRequestId !== requestId) return
 
-    console.error('External API 목록 조회 실패:', error)
-
+    console.error('API 목록 조회 실패:', error)
     externalApiList.value = []
+    totalCount.value = 0
     errorMessage.value =
-      typeof error.response?.data === 'string'
+      typeof error.response?.data === 'string' && error.response.data
         ? error.response.data
         : 'External API 목록을 불러오지 못했습니다.'
   } finally {
-    if (requestId === searchRequestId) {
+    if (currentRequestId === requestId) {
       isLoading.value = false
     }
   }
+
+  // 삭제 등으로 현재 페이지가 없어지면 마지막 페이지로 이동한다.
+  if (
+    route.path === EXTERNAL_API_LIST_PATH &&
+    currentRequestId === requestId &&
+    totalCount.value > 0 &&
+    currentPage.value > totalPages.value
+  ) {
+    await router.replace({
+      path: EXTERNAL_API_LIST_PATH,
+      query: { ...route.query, page: String(totalPages.value) },
+    })
+  }
 }
 
-// 검색조건 초기화
-const resetSearch = () => {
-  // 1. 검색조건을 초기화한다.
-  searchForm.value = {
-    apiName: '',
-    httpMethod: '',
-    enabled: '',
+// 조회조건을 URL에 반영한다. 조건과 페이지가 그대로면 목록만 다시 조회한다.
+const updateRouteQuery = async (search, page) => {
+  const target = router.resolve({
+    path: EXTERNAL_API_LIST_PATH,
+    query: {
+      apiName: search.apiName || undefined,
+      httpMethod: search.httpMethod || undefined,
+      enabled: search.enabled || undefined,
+      page: page > 1 ? String(page) : undefined,
+    },
+  })
+
+  if (target.fullPath === route.fullPath) {
+    await fetchExternalApiList()
+    return
   }
 
-  // 2. 전체 목록을 다시 조회한다.
-  fetchExternalApiList()
+  await router.push(target)
 }
+
+const searchExternalApiList = () =>
+  updateRouteQuery({ ...searchForm.value, apiName: searchForm.value.apiName.trim() }, 1)
+
+const resetSearch = () => {
+  searchForm.value = { apiName: '', httpMethod: '', enabled: '' }
+
+  return updateRouteQuery(searchForm.value, 1)
+}
+
+const changePage = (page) => updateRouteQuery(appliedSearch.value, page)
 
 const executeApi = async (externalApi) => {
   if (!authStore.isAdmin || !confirm(`${externalApi.apiName} API를 즉시 실행하시겠습니까?`)) {
@@ -144,16 +182,27 @@ const viewCallHistory = (externalApi) => {
   })
 }
 
-onMounted(() => {
-  fetchExternalApiList()
-})
+// 조회조건과 페이지가 변경된 경우에만 목록을 조회한다.
+watch(
+  [
+    () => route.query.apiName,
+    () => route.query.httpMethod,
+    () => route.query.enabled,
+    () => route.query.page,
+  ],
+  () => {
+    searchForm.value = { ...appliedSearch.value }
+    fetchExternalApiList()
+  },
+  { immediate: true },
+)
 </script>
 
 <template>
   <div class="space-y-4">
     <!-- 조회조건 -->
     <section class="rounded-lg border border-gray-200 bg-white p-4">
-      <form @submit.prevent="fetchExternalApiList">
+      <form @submit.prevent="searchExternalApiList">
         <div class="flex flex-wrap items-end gap-x-4 gap-y-3">
           <!-- API 이름 -->
           <div class="min-w-0 flex-[1_1_9rem]">
@@ -243,40 +292,35 @@ onMounted(() => {
       {{ errorMessage }}
     </div>
 
-    <!-- 조회 중 -->
-    <div v-if="isLoading" class="rounded-lg border border-gray-200 bg-white px-6 py-12 text-center">
-      <p class="text-sm text-gray-500">External API 목록을 조회하고 있습니다.</p>
-    </div>
-
     <!-- External API 목록 -->
     <div
-      v-else-if="!errorMessage && externalApiList.length > 0"
+      v-if="externalApiList.length > 0"
       class="overflow-x-auto rounded-lg border border-gray-200 bg-white"
+      :class="{ 'min-h-[592px]': totalPages > 1 }"
     >
-      <table class="w-full text-sm">
+      <table class="w-full min-w-[1230px] table-fixed text-sm">
+        <!-- 페이지마다 열 너비가 달라지지 않도록 고정한다. 너비가 없는 열은 남는 공간을 쓴다. -->
+        <colgroup>
+          <col class="w-[290px]" />
+          <col class="w-[130px]" />
+          <col />
+          <col class="w-[100px]" />
+          <col class="w-[300px]" />
+          <col class="w-[236px]" />
+        </colgroup>
         <thead class="border-b border-gray-200 bg-gray-50">
           <tr>
-            <th class="px-4 py-3 text-center text-xs font-semibold uppercase text-gray-500">
-              API 이름
-            </th>
+            <th class="px-4 py-3 text-center text-xs font-semibold text-gray-500">API 이름</th>
 
-            <th class="px-4 py-3 text-center text-xs font-semibold uppercase text-gray-500">
-              Method
-            </th>
+            <th class="px-4 py-3 text-center text-xs font-semibold text-gray-500">HTTP Method</th>
 
-            <th class="px-4 py-3 text-center text-xs font-semibold uppercase text-gray-500">URL</th>
+            <th class="px-4 py-3 text-center text-xs font-semibold text-gray-500">URL</th>
 
-            <th class="px-4 py-3 text-center text-xs font-semibold uppercase text-gray-500">
-              상태
-            </th>
+            <th class="px-4 py-3 text-center text-xs font-semibold text-gray-500">사용 여부</th>
 
-            <th class="px-4 py-3 text-center text-xs font-semibold uppercase text-gray-500">
-              설명
-            </th>
+            <th class="px-4 py-3 text-center text-xs font-semibold text-gray-500">설명</th>
 
-            <th class="px-4 py-3 text-center text-xs font-semibold uppercase text-gray-500">
-              관리
-            </th>
+            <th class="px-4 py-3 text-center text-xs font-semibold text-gray-500">관리</th>
           </tr>
         </thead>
 
@@ -286,7 +330,10 @@ onMounted(() => {
             :key="externalApi.externalApiId"
             class="transition-colors hover:bg-gray-50"
           >
-            <td class="px-4 py-3 text-center font-medium text-gray-900">
+            <td
+              class="truncate px-4 py-3 text-center font-medium text-gray-900"
+              :title="externalApi.apiName"
+            >
               {{ externalApi.apiName }}
             </td>
 
@@ -354,12 +401,20 @@ onMounted(() => {
       </table>
     </div>
 
+    <!-- 조회 중 -->
+    <div
+      v-else-if="isLoading"
+      class="rounded-lg border border-gray-200 bg-white px-6 py-12 text-center"
+    >
+      <p class="text-sm text-gray-500">External API 목록을 조회하고 있습니다.</p>
+    </div>
+
     <!-- 빈 상태 -->
     <div
       v-else-if="!errorMessage"
       class="rounded-lg border border-dashed border-gray-300 bg-white px-6 py-12 text-center"
     >
-      <template v-if="appliedSearch.apiName || appliedSearch.httpMethod || appliedSearch.enabled">
+      <template v-if="hasAppliedSearch">
         <p class="text-sm font-medium text-gray-700">
           조회조건에 해당하는 External API가 없습니다.
         </p>
@@ -387,5 +442,15 @@ onMounted(() => {
         </button>
       </template>
     </div>
+
+    <!-- 페이징 -->
+    <TablePagination
+      v-if="totalCount > 0"
+      :current-page="currentPage"
+      :total-count="totalCount"
+      :page-size="pageSize"
+      :disabled="isLoading"
+      @change="changePage"
+    />
   </div>
 </template>

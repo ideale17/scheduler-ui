@@ -1,10 +1,15 @@
 import http from './http'
 
-// 검색조건을 기준으로 External API 목록 조회
+// 선택 목록에 사용할 전체 External API 목록 조회
 export const getExternalApiList = (searchParams = {}) => {
   return http.get('/external-api/list', {
     params: searchParams,
   })
+}
+
+// 검색조건과 페이징 정보로 External API 목록 조회
+export const getExternalApiPage = (params) => {
+  return http.get('/external-api/page', { params })
 }
 
 export const getExternalApi = (externalApiId) => {
