@@ -88,10 +88,6 @@ Spring Security 세션 인증과 사용자 역할에 따라 화면 접근 및 �
 
 ![External API Management](docs/images/external-api.png)
 
-### Data Transformation Rule
-
-![Data Transformation Rule](docs/images/transform-rule.png)
-
 ## Tech Stack
 
 ### Frontend
