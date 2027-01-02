@@ -633,14 +633,15 @@ watch(
       class="overflow-x-auto rounded-lg border border-gray-200 bg-white"
       :class="{ 'min-h-[696px]': totalPages > 1 }"
     >
-      <table class="w-full min-w-[1290px] table-fixed text-sm">
+      <table class="w-full min-w-[1570px] table-fixed text-sm">
         <!-- 페이지마다 열 너비가 달라지지 않도록 고정한다. 너비가 없는 열은 남는 공간을 쓴다. -->
         <colgroup>
           <col class="w-12" />
+          <col class="w-[290px]" />
           <col />
           <col class="w-[170px]" />
           <col class="w-[84px]" />
-          <col class="w-[180px]" />
+          <col class="w-[150px]" />
           <col class="w-[170px]" />
           <col class="w-[170px]" />
           <col class="w-[190px]" />
@@ -652,6 +653,8 @@ watch(
             </th>
 
             <th class="px-4 py-3 text-center text-xs font-semibold text-gray-500">Job 이름</th>
+
+            <th class="px-4 py-3 text-center text-xs font-semibold text-gray-500">Job 설명</th>
 
             <th class="px-4 py-3 text-center text-xs font-semibold text-gray-500">Job 그룹</th>
 
@@ -687,6 +690,12 @@ watch(
               :title="job.jobName"
             >
               {{ job.jobName }}
+            </td>
+
+            <td class="px-4 py-3 text-center text-gray-600">
+              <div class="truncate" :title="job.description || ''">
+                {{ job.description || '-' }}
+              </div>
             </td>
 
             <td class="truncate px-4 py-3 text-center text-gray-600" :title="job.jobGroup">
