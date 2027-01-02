@@ -21,6 +21,7 @@ const jobData = ref({
   jobClassName: '',
   jobName: '',
   jobGroup: '',
+  description: '',
   scheduleType: 'CRON',
   scheduleExpr: '',
   misfirePolicy: 'SMART_POLICY',
@@ -241,6 +242,18 @@ watch(
           <input
             v-model="jobData.jobGroup"
             type="text"
+            class="w-full rounded-md border border-gray-300 px-3 py-2 text-sm outline-none focus:border-gray-500"
+          />
+        </div>
+
+        <div class="md:col-span-2">
+          <label class="mb-1 block text-sm font-medium text-gray-700"> Job 설명 </label>
+
+          <input
+            v-model="jobData.description"
+            type="text"
+            maxlength="250"
+            placeholder="Job 설명 입력"
             class="w-full rounded-md border border-gray-300 px-3 py-2 text-sm outline-none focus:border-gray-500"
           />
         </div>

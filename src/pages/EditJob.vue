@@ -20,6 +20,7 @@ const jobData = ref({
   jobClassName: '',
   jobName: '',
   jobGroup: '',
+  description: '',
   scheduleType: '',
   scheduleExpr: '',
   misfirePolicy: 'SMART_POLICY',
@@ -38,6 +39,7 @@ const loadJob = async () => {
       jobClassName: job.jobClassName || '',
       jobName: job.jobName || '',
       jobGroup: job.jobGroup || '',
+      description: job.description || '',
       scheduleType,
       scheduleExpr:
         scheduleType === 'SIMPLE'
@@ -128,6 +130,7 @@ const handleUpdateJob = async () => {
     await updateJob({
       jobName: jobData.value.jobName,
       jobGroup: jobData.value.jobGroup,
+      description: jobData.value.description,
       scheduleType: jobData.value.scheduleType,
       scheduleExpr: jobData.value.scheduleExpr.trim(),
       misfirePolicy: jobData.value.misfirePolicy,
@@ -227,7 +230,7 @@ onMounted(() => {
       <section class="rounded-lg border border-gray-200 bg-white p-5">
         <div class="mb-5">
           <h3 class="text-base font-semibold text-gray-900">Job 기본 정보</h3>
-          <p class="mt-1 text-sm text-gray-500">Job 식별 정보는 수정할 수 없습니다.</p>
+          <p class="mt-1 text-sm text-gray-500">Job 클래스, 이름, 그룹은 수정할 수 없습니다.</p>
         </div>
 
         <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
@@ -261,6 +264,18 @@ onMounted(() => {
               type="text"
               disabled
               class="w-full rounded-md border border-gray-300 bg-gray-100 px-3 py-2 text-sm text-gray-500"
+            />
+          </div>
+
+          <div class="md:col-span-2">
+            <label class="mb-1 block text-sm font-medium text-gray-700"> Job 설명 </label>
+
+            <input
+              v-model="jobData.description"
+              type="text"
+              maxlength="250"
+              placeholder="Job 설명 입력"
+              class="w-full rounded-md border border-gray-300 px-3 py-2 text-sm outline-none focus:border-gray-500"
             />
           </div>
         </div>
